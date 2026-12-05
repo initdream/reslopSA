@@ -1,0 +1,70 @@
+diff --git a/src/gl/gl3device.cpp b/src/gl/gl3device.cpp
+index 569dfad..48ab4b2 100644
+--- a/src/gl/gl3device.cpp
++++ b/src/gl/gl3device.cpp
+@@ -1541,18 +1541,54 @@ static struct {
+ 	{ 0, 0, 0 },
+ };
+ 
++static bool externalWindow;
++
+ static int
+ startSDL2(void)
+ {
+ 	SDL_Window *win;
+ 	SDL_GLContext ctx;
+ 	DisplayMode *mode;
++	int i;
++
++	externalWindow = glGlobals.pWindow && *glGlobals.pWindow;
++	if(externalWindow){
++		win = *glGlobals.pWindow;
++		ctx = nil;
++		for(i = 0; profiles[i].gl; i++){
++			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profiles[i].gl);
++			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, profiles[i].major);
++			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, profiles[i].minor);
++			ctx = SDL_GL_CreateContext(win);
++			if(ctx){
++				gl3Caps.gles = (profiles[i].gl == SDL_GL_CONTEXT_PROFILE_ES);
++				gl3Caps.glversion = profiles[i].major*10 + profiles[i].minor;
++				break;
++			}
++		}
++		if(ctx == nil){
++			RWERROR((ERR_GENERAL, SDL_GetError()));
++			return 0;
++		}
++		if(!((gl3Caps.gles ? gladLoadGLES2Loader : gladLoadGLLoader)((GLADloadproc)SDL_GL_GetProcAddress, gl3Caps.glversion))){
++			RWERROR((ERR_GENERAL, "gladLoadGLLoader failed"));
++			SDL_GL_DeleteContext(ctx);
++			return 0;
++		}
++		printf("OpenGL version: %s\n", glGetString(GL_VERSION));
++		glGlobals.window = win;
++		glGlobals.glcontext = ctx;
++		glGlobals.presentWidth = 0;
++		glGlobals.presentHeight = 0;
++		glGlobals.presentOffX = 0;
++		glGlobals.presentOffY = 0;
++		return 1;
++	}
+ 
+ 	mode = &glGlobals.modes[glGlobals.currentMode];
+ 
+ 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, glGlobals.numSamples);
+ 
+-	int i;
+ 	for(i = 0; profiles[i].gl; i++){
+ 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profiles[i].gl);
+ 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, profiles[i].major);
+@@ -1602,7 +1638,8 @@ static int
+ stopSDL2(void)
+ {
+ 	SDL_GL_DeleteContext(glGlobals.glcontext);
+-	SDL_DestroyWindow(glGlobals.window);
++	if(!externalWindow)
++		SDL_DestroyWindow(glGlobals.window);
+ 	return 1;
+ }
+ #else

@@ -1,0 +1,479 @@
+diff --git a/src/Game/Animation/AnimBlendAssociation.h b/src/Game/Animation/AnimBlendAssociation.h
+index 6192a4cc5..ff251358c 100644
+--- a/src/Game/Animation/AnimBlendAssociation.h
++++ b/src/Game/Animation/AnimBlendAssociation.h
+@@ -11,7 +11,9 @@
+ #undef GetCurrentTime
+ #endif
+ 
++#ifndef GTA_LIBRW
+ struct RpClump;
++#endif
+ 
+ class CAnimBlendAssociation;
+ class CAnimBlendHierarchy;
+diff --git a/src/Game/Animation/AnimManager.h b/src/Game/Animation/AnimManager.h
+index d3ff04f8a..b46bff9fd 100644
+--- a/src/Game/Animation/AnimManager.h
++++ b/src/Game/Animation/AnimManager.h
+@@ -15,7 +15,9 @@
+ class CAnimBlendAssociation;
+ class CAnimBlendHierarchy;
+ class CAnimBlendStaticAssociation;
++#ifndef GTA_LIBRW
+ struct RpClump;
++#endif
+ 
+ // CAnimManager's tables. Real names unknown: Android has the literals
+ #define NUM_ANIMATIONS 2500  // real name unknown: ms_aAnimations, every loaded animation hierarchy
+diff --git a/src/Game/Animation/RpAnimBlendClump.cpp b/src/Game/Animation/RpAnimBlendClump.cpp
+index efcb82755..ea812c3fc 100644
+--- a/src/Game/Animation/RpAnimBlendClump.cpp
++++ b/src/Game/Animation/RpAnimBlendClump.cpp
+@@ -160,9 +160,13 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump)
+     {
+         const int32 boneTag = pHierarchy->pNodeInfo[i].nodeID;
+         {
++#ifdef GTA_LIBRW
++            RpHAnimBlendInterpFrame *pStdKeyFrame = (RpHAnimBlendInterpFrame *)pHierarchy->interpolator->getInterpFrame(i);
++#else
+             RpHAnimBlendInterpFrame *pStdKeyFrame =
+                 (RpHAnimBlendInterpFrame *)((RwUInt8 *)&pHierarchy->currentAnim[1] +
+                                             i * pHierarchy->currentAnim->currentInterpKeyFrameSize);
++#endif
+             pFrameDataArray[i].pStdKeyFrame = pStdKeyFrame;
+             pFrameDataArray[i].boneTag = boneTag;
+         }
+diff --git a/src/Game/Clothes/ClothesBuilder.cpp b/src/Game/Clothes/ClothesBuilder.cpp
+index 0a9227820..c9f6496c8 100644
+--- a/src/Game/Clothes/ClothesBuilder.cpp
++++ b/src/Game/Clothes/ClothesBuilder.cpp
+@@ -1,4 +1,8 @@
+ #include "ClothesBuilder.h"
++
++#ifdef GTA_LIBRW
++#include <rwcompat.h>
++#endif
+ #include "clothes.h"
+ #include "../Core/Directory.h"
+ #include "../Core/KeyGen.h"
+@@ -381,7 +385,11 @@ RpClump *PreInstanceClump(RpClump *pClump)
+     pPreInstStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMAPPEND, &BufferData);
+     if (pPreInstStream)
+     {
++#ifdef GTA_LIBRW
++        STREAMSEEK(pPreInstStream, 0);
++#else
+         pPreInstStream->Type.memory.position = 0;
++#endif
+         RpClumpStreamWrite(pClump, pPreInstStream);
+         RwStreamClose(pPreInstStream, &BufferData);
+     }
+@@ -667,8 +675,13 @@ RpClump *CClothesBuilder::CreateSkinnedClump(RpClump *pBones, RwTexDictionary *p
+     RpSkinGeometrySetSkin(pGeometry, pSkin);
+     DestroySkinArrays(pWeights, pIndices);
+ 
++#ifdef GTA_LIBRW
++    RpHAnimHierarchy *pHier = RpHAnimHierarchyCreateFromHierarchy(
++        pBoneHier, (RpHAnimHierarchyFlag)pBoneHier->flags, pBoneHier->interpolator->maxInterpKeyFrameSize);
++#else
+     RpHAnimHierarchy *pHier = RpHAnimHierarchyCreateFromHierarchy(pBoneHier, (RpHAnimHierarchyFlag)pBoneHier->flags,
+                                                                   pBoneHier->currentAnim->maxInterpKeyFrameSize);
++#endif
+     RwFrame *pFrame = RwFrameCreate();
+     RpHAnimFrameSetHierarchy(pFrame, pHier);
+ 
+@@ -1185,10 +1198,15 @@ void CClothesBuilder::BuildBoneIndexConversionTable(uint8 *pTable, RpHAnimHierar
+ RwTexture *CClothesBuilder::CopyTexture(RwTexture *pSrc)
+ {
+     RwRaster *pSrcRaster = RwTextureGetRaster(pSrc);
++#ifdef GTA_LIBRW
++    RwRaster *pDestRaster = RwRasterCreate(RwRasterGetWidth(pSrcRaster), RwRasterGetHeight(pSrcRaster),
++                                           pSrcRaster->depth, pSrcRaster->format | rwRASTERTYPETEXTURE);
++#else
+     uint32 format = pSrcRaster->cFormat & ~((rwRASTERFORMATAUTOMIPMAP | rwRASTERFORMATMIPMAP) >> 8);
+ 
+     RwRaster *pDestRaster = RwRasterCreate(RwRasterGetWidth(pSrcRaster), RwRasterGetHeight(pSrcRaster),
+                                            pSrcRaster->depth, (format << 8) | rwRASTERTYPETEXTURE);
++#endif
+ 
+     uint8 *pSrcPixels = RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREAD);
+     uint8 *pDestPixels = RwRasterLock(pDestRaster, 0, rwRASTERLOCKWRITE);
+diff --git a/src/Game/Control/script.h b/src/Game/Control/script.h
+index 8362cf7c4..02bbdf701 100644
+--- a/src/Game/Control/script.h
++++ b/src/Game/Control/script.h
+@@ -22,7 +22,9 @@ class CSprite2d;
+ class CTask;
+ class CVehicle;
+ class FxSystem_c;
++#ifndef GTA_LIBRW
+ struct RwStream;
++#endif
+ 
+ // the script machine's sizes, as the original's .bss lays out its arrays. Real names unknown: Android has the literals
+ #define NUM_SCRIPTS 96  // real name unknown: CTheScripts::ScriptsArray, the scripts that can run at once
+diff --git a/src/Game/Core/Camera.cpp b/src/Game/Core/Camera.cpp
+index 299eb9f2f..2987e0521 100644
+--- a/src/Game/Core/Camera.cpp
++++ b/src/Game/Core/Camera.cpp
+@@ -79,7 +79,9 @@
+ #include "../Weapons/Weapon.h"
+ #include "../Weapons/WeaponEffects.h"
+ #include "../Weapons/WeaponInfo.h"
++#ifndef GTA_LIBRW
+ #include "../../RenderWare/src/bacamera.h"
++#endif
+ #include "../RwStuff/handy.h"
+ #include "../RwStuff/setup.h"
+ #include "../Task/TaskPlayer.h"
+diff --git a/src/Game/Core/Camera.h b/src/Game/Core/Camera.h
+index df7174ee5..2fb830eec 100644
+--- a/src/Game/Core/Camera.h
++++ b/src/Game/Core/Camera.h
+@@ -7,7 +7,9 @@
+ #include "../Renderer/Draw.h"
+ #include "Timer.h"  // as Android's Camera.h
+ 
++#ifndef GTA_LIBRW
+ struct RwCamera;
++#endif
+ class CEntity;
+ class CPed;
+ class CVector;
+diff --git a/src/Game/Core/Fire.h b/src/Game/Core/Fire.h
+index 6d128372c..389f99038 100644
+--- a/src/Game/Core/Fire.h
++++ b/src/Game/Core/Fire.h
+@@ -7,7 +7,9 @@
+ class CEntity;
+ class FxSystem_c;
+ struct RwMatrixTag;
++#ifndef GTA_LIBRW
+ struct RwV3d;
++#endif
+ 
+ // the fire manager's fires. Real name unknown: Android has the literal
+ #define MAX_NUM_FIRES 60  // real name unknown
+diff --git a/src/Game/Core/player.h b/src/Game/Core/player.h
+index 86411b806..f12d8aeac 100644
+--- a/src/Game/Core/player.h
++++ b/src/Game/Core/player.h
+@@ -18,8 +18,10 @@ class CPtrList;
+ class CTrain;
+ class CVehicle;
+ class CWanted;
++#ifndef GTA_LIBRW
+ struct RpAtomic;
+ struct RwTexture;
++#endif
+ 
+ class CPlayerPedData
+ {
+diff --git a/src/Game/ModelInfo/ClumpModelInfo.cpp b/src/Game/ModelInfo/ClumpModelInfo.cpp
+index 2e3556fd9..eb3c31597 100644
+--- a/src/Game/ModelInfo/ClumpModelInfo.cpp
++++ b/src/Game/ModelInfo/ClumpModelInfo.cpp
+@@ -185,7 +185,11 @@ RwObject *CClumpModelInfo::CreateInstance()
+ 
+         RpHAnimAnimation *pAnim = RpAnimBlendCreateAnimationForHierarchy(pHierarchy);
+ 
++#ifdef GTA_LIBRW
++        RtAnimInterpolatorSetCurrentAnim(pHierarchy->interpolator, pAnim);
++#else
+         RtAnimInterpolatorSetCurrentAnim(pHierarchy->currentAnim, pAnim);
++#endif
+ #if defined(GTA_FIXES)
+         // Fix from SilentPatch (MIT, by Silent): the "streaming memory bug", ped animation artefacts once the game uses
+         // a lot of memory. SetCurrentAnim interpolates every frame (the identity, from RpAnimBlendKeyFrameInterpolate)
+@@ -196,10 +200,18 @@ RwObject *CClumpModelInfo::CreateInstance()
+         // until a new ped's or object's first hierarchy matrices are skewed. SilentPatch calls a SetCurrentAnim without
+         // the links; here each frame is interpolated again after it, which leaves the same frames
+         {
++#ifdef GTA_LIBRW
++            RtAnimInterpolator *pInterp = pHierarchy->interpolator;
++#else
+             RtAnimInterpolator *pInterp = pHierarchy->currentAnim;
++#endif
+             for (int32 i = 0; i < pInterp->numNodes; i++)
+             {
++#ifdef GTA_LIBRW
++                pInterp->interpCB(
++#else
+                 pInterp->keyFrameInterpolateCB(
++#endif
+                     rtANIMGETINTERPFRAME(pInterp, i), (RwUInt8 *)pAnim->pFrames + i * pInterp->currentAnimKeyFrameSize,
+                     (RwUInt8 *)pAnim->pFrames + (i + pInterp->numNodes) * pInterp->currentAnimKeyFrameSize, 0.0f,
+                     pAnim->customData);
+@@ -220,7 +232,11 @@ RwObject *CClumpModelInfo::CreateInstance()
+         for (int32 i = 0; i < pHierarchy->numNodes; i++)
+         {
+             RpHAnimBlendInterpFrame *pFrame =
++#ifdef GTA_LIBRW
++                (RpHAnimBlendInterpFrame *)rtANIMGETINTERPFRAME(pHierarchy->interpolator, i);
++#else
+                 (RpHAnimBlendInterpFrame *)rtANIMGETINTERPFRAME(pHierarchy->currentAnim, i);
++#endif
+             pFrame->q.imag.x = 0.0f;
+             pFrame->q.imag.y = 0.0f;
+             pFrame->q.imag.z = 0.0f;
+diff --git a/src/Game/ModelInfo/VehicleModelInfo.cpp b/src/Game/ModelInfo/VehicleModelInfo.cpp
+index b933d2563..9420fac94 100644
+--- a/src/Game/ModelInfo/VehicleModelInfo.cpp
++++ b/src/Game/ModelInfo/VehicleModelInfo.cpp
+@@ -2088,12 +2088,20 @@ static RpAtomic *UseReducedMaterialListCB(RpAtomic *pAtomic, void *pData)
+ {
+     RpMaterialList *pMatList = (RpMaterialList *)pData;
+     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
++#ifdef GTA_LIBRW
++    RpMesh *pMesh = pGeom->meshHeader->getMeshes();
++#else
+     RpMesh *pMesh = (RpMesh *)(pGeom->mesh + 1);
++#endif
+ 
+     if (CVisibilityPlugins::GetAtomicId(pAtomic) & VEHICLE_ATOMIC_UNIQUE_MATERIALS)
+         return pAtomic;
+ 
++#ifdef GTA_LIBRW
++    for (int32 i = 0; i < pGeom->meshHeader->numMeshes; i++)
++#else
+     for (int32 i = 0; i < pGeom->mesh->numMeshes; i++)
++#endif
+     {
+         RpMaterial *pMat = pMesh->material;
+         AddUniqueMaterialToList(pMatList, pMat);
+diff --git a/src/Game/Peds/Ped.h b/src/Game/Peds/Ped.h
+index 703707615..c9e44b469 100644
+--- a/src/Game/Peds/Ped.h
++++ b/src/Game/Peds/Ped.h
+@@ -31,7 +31,9 @@ class CColPoint;
+ class CPedDamageResponse;
+ struct AnimBlendFrameData;
+ class CVehicle;
++#ifndef GTA_LIBRW
+ struct RpClump;
++#endif
+ 
+ enum ePedState
+ {
+diff --git a/src/Game/Pipes/CustomBuildingRenderer.cpp b/src/Game/Pipes/CustomBuildingRenderer.cpp
+index 43fef7d20..0a10f3339 100644
+--- a/src/Game/Pipes/CustomBuildingRenderer.cpp
++++ b/src/Game/Pipes/CustomBuildingRenderer.cpp
+@@ -52,8 +52,13 @@ RpAtomic *CCustomBuildingRenderer::AtomicSetup(RpAtomic *pAtomic)
+     // skin one, which draws the mesh unskinned, so the parachute never showed its animations
+     RxPipeline *pPipeline;
+     RpAtomicGetPipeline(pAtomic, &pPipeline);
++#ifdef GTA_LIBRW
++    if (pPipeline && pPipeline->pluginID == rwID_SKINPLUGIN && CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) &&
++        pGeom->preLitLum)
++#else
+     if (pPipeline && pPipeline->pluginId == rwID_SKINPLUGIN && CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom) &&
+         pGeom->preLitLum)
++#endif
+         return pAtomic;
+ #endif
+ 
+diff --git a/src/Game/Renderer/RealTimeShadow.cpp b/src/Game/Renderer/RealTimeShadow.cpp
+index 4bb769139..6b6799c94 100644
+--- a/src/Game/Renderer/RealTimeShadow.cpp
++++ b/src/Game/Renderer/RealTimeShadow.cpp
+@@ -204,7 +204,11 @@ static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData)
+         return pAtomic;
+ 
+     RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
++#ifdef GTA_LIBRW
++    if (true)
++#else
+     if (pGeometry->repEntry)
++#endif
+     {
+         const RwUInt32 oldFlags = RpGeometryGetFlags(pGeometry);
+         RpGeometrySetFlags(pGeometry, oldFlags & ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYNORMALS |
+diff --git a/src/Game/Renderer/streaming.cpp b/src/Game/Renderer/streaming.cpp
+index a00b40dae..f0426f977 100644
+--- a/src/Game/Renderer/streaming.cpp
++++ b/src/Game/Renderer/streaming.cpp
+@@ -186,7 +186,11 @@ bool CStreaming::ms_bLoadingBigModel;
+ CStreamingFile CStreaming::ms_files[NUM_STREAMING_FILES];
+ CDirectory *CStreaming::ms_pExtraObjectsDir;
+ CLinkList<CEntity *> CStreaming::ms_rwObjectInstances;
++#ifdef GTA_LIBRW
++static RwStream *gStreamingStream;
++#else
+ static RwStream gStreamingStream;
++#endif
+ static int32 gGta3ImageIndex;
+ static int32 gGtaIntImageIndex;  // not in Android's
+ static CLink<CEntity *> *pCurrentRenderLink;
+@@ -971,7 +975,11 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
+     memInfo.start = (RwUInt8 *)pBuffer;
+     memInfo.length = size * CDSTREAM_SECTOR_SIZE;
+ 
++#ifdef GTA_LIBRW
++    RwStream *pStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#else
+     RwStream *pStream = _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#endif
+ 
+     if (index < RESOURCE_ID_TXD)
+     {
+@@ -999,8 +1007,12 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
+                     RtDictSchemaSetCurrentDict(&_rpUVAnimDictSchema, pUVDict);
+                 }
+                 RwStreamClose(pStream, &memInfo);
++#ifdef GTA_LIBRW
++                pStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#else
+                 RwStream *pStream =
+                     _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#endif
+                 rt = CFileLoader::LoadAtomicFile(pStream, index);
+                 if (pUVDict)
+                     RtDictDestroy(pUVDict);
+@@ -1183,7 +1195,11 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
+     memInfo.start = (RwUInt8 *)pBuffer;
+     memInfo.length = ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
+ 
++#ifdef GTA_LIBRW
++    RwStream *pStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#else
+     RwStream *pStream = _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
++#endif
+ 
+     if (index < RESOURCE_ID_TXD)
+     {
+diff --git a/src/Game/RwStuff/ClumpLoad.cpp b/src/Game/RwStuff/ClumpLoad.cpp
+index 9ab96618f..c2021582f 100644
+--- a/src/Game/RwStuff/ClumpLoad.cpp
++++ b/src/Game/RwStuff/ClumpLoad.cpp
+@@ -360,7 +360,11 @@ bool RpClumpGtaStreamRead1(RwStream *pStream)
+             return false;
+         }
+ 
++#ifdef GTA_LIBRW
++        streamPosition = ((rw::Stream *)pStream)->tell();
++#else
+         streamPosition = pStream->Type.memory.position;
++#endif
+ 
+         return true;
+     }
+@@ -379,7 +383,11 @@ RpClump *RpClumpGtaStreamRead2(RwStream *pStream)
+         return NULL;
+     }
+ 
++#ifdef GTA_LIBRW
++    RwStreamSkip(pStream, streamPosition - ((rw::Stream *)pStream)->tell());
++#else
+     RwStreamSkip(pStream, streamPosition - pStream->Type.memory.position);
++#endif
+ 
+     if (!GeometryListStreamRead2(pStream, &gGeomList))
+     {
+diff --git a/src/Game/RwStuff/TxdLoad.cpp b/src/Game/RwStuff/TxdLoad.cpp
+index 2121ce9a3..6dae0cb45 100644
+--- a/src/Game/RwStuff/TxdLoad.cpp
++++ b/src/Game/RwStuff/TxdLoad.cpp
+@@ -1,4 +1,8 @@
+ #include "../Core/dma.h"
++
++#ifdef GTA_LIBRW
++#include <rwcompat.h>
++#endif
+ #include "../Core/Directory.h"
+ #include "../Core/FileMgr.h"
+ #include "../Core/Pad.h"
+@@ -187,14 +191,22 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead1(RwStream *pStream)
+     }
+ 
+     numberTextures = binTexDict.numTextures;
++#ifdef GTA_LIBRW
++    streamPosition = STREAMPOS(pStream);
++#else
+     streamPosition = pStream->Type.memory.position;
++#endif
+ 
+     return texDict;
+ }
+ 
+ RwTexDictionary *RwTexDictionaryGtaStreamRead2(RwStream *pStream, RwTexDictionary *texDict)
+ {
++#ifdef GTA_LIBRW
++    RwStreamSkip(pStream, streamPosition - STREAMPOS(pStream));
++#else
+     RwStreamSkip(pStream, streamPosition - pStream->Type.memory.position);
++#endif
+ 
+     while (numberTextures--)
+     {
+diff --git a/src/Game/RwStuff/handy.cpp b/src/Game/RwStuff/handy.cpp
+index ffa4f8557..17cdd68bc 100644
+--- a/src/Game/RwStuff/handy.cpp
++++ b/src/Game/RwStuff/handy.cpp
+@@ -460,9 +460,15 @@ RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *pAtomic, void *data)
+ 
+         if (pHierarchy)
+         {
++#ifdef GTA_LIBRW
++            if (pHierarchy->interpolator->currentAnim)
++                RtAnimAnimationDestroy(pHierarchy->interpolator->currentAnim);
++            pHierarchy->interpolator->currentAnim = NULL;
++#else
+             if (pHierarchy->currentAnim->pCurrentAnim)
+                 RtAnimAnimationDestroy(pHierarchy->currentAnim->pCurrentAnim);
+             pHierarchy->currentAnim->pCurrentAnim = NULL;
++#endif
+         }
+     }
+ 
+@@ -588,12 +594,20 @@ bool SetFilterModeOnClumpsTextures(RpClump *pClump, RwTextureFilterMode filterMo
+ bool8 RpGeometryReplaceOldMaterialWithNewMaterial(RpGeometry *pGeometry, RpMaterial *pOldMaterial,
+                                                   RpMaterial *pNewMaterial)
+ {
++#ifdef GTA_LIBRW
++    RpMesh *pMesh = pGeometry->meshHeader->getMeshes();
++#else
+     RpMesh *pMesh = (RpMesh *)(pGeometry->mesh + 1);
++#endif
+     // libGTASA's DWARF has retval and the return type bool8 (lines 1008 and 999); retval bool8 under a bool return
+     // is 19 bytes off (registers)
+     bool8 retval = false;
+ 
++#ifdef GTA_LIBRW
++    const int32 numMeshes = pGeometry->meshHeader->numMeshes;
++#else
+     const int32 numMeshes = pGeometry->mesh->numMeshes;
++#endif
+     for (int32 i = 0; i < numMeshes; i++, pMesh++)
+     {
+         if (pMesh->material == pOldMaterial)
+diff --git a/src/Game/RwStuff/setup.h b/src/Game/RwStuff/setup.h
+index 4a3719e7b..13748d81a 100644
+--- a/src/Game/RwStuff/setup.h
++++ b/src/Game/RwStuff/setup.h
+@@ -1,8 +1,10 @@
+ // Partial: declarations are added as decompiled units need them.
+ #pragma once
+ 
++#ifndef GTA_LIBRW
+ struct RpWorld;
+ struct RwCamera;
++#endif
+ 
+ struct GlobalSceneTag
+ {
+diff --git a/src/Game/Task/TaskJumpFall.h b/src/Game/Task/TaskJumpFall.h
+index f7aa7a285..cfac85e7a 100644
+--- a/src/Game/Task/TaskJumpFall.h
++++ b/src/Game/Task/TaskJumpFall.h
+@@ -27,7 +27,9 @@ class CEvent;
+ class CPlayerPed;
+ class CTask;
+ class FxSystem_c;
++#ifndef GTA_LIBRW
+ struct RpClump;
++#endif
+ 
+ 
+ // CTaskSimpleGetUp's tuning: damage more than three frames old doesn't stop the get-up, the ped counts as fallen down

@@ -1,0 +1,9 @@
+[submodule "gtasa-pc-matching"]
+	path = vendor/gtasa-pc-matching
+	url = git@github.com:initdream/gtasa-pc-matching.git
+[submodule "librw"]
+	path = vendor/librw
+	url = https://github.com/aap/librw.git
+[submodule "librw-nosro1"]
+	path = vendor/librw-nosro1
+	url = https://github.com/nosro1/librw.git

@@ -1,0 +1,161 @@
+diff --git a/src/rwanim.h b/src/rwanim.h
+index e6dd1d5..ed67bba 100644
+--- a/src/rwanim.h
++++ b/src/rwanim.h
+@@ -34,7 +34,6 @@ struct AnimInterpolatorInfo
+ 	int32      id;
+ 	int32      interpKeyFrameSize;
+ 	int32      animKeyFrameSize;
+-	int32      customDataSize;
+ 
+ 	ApplyCB    applyCB;
+ 	BlendCB    blendCB;
+@@ -44,6 +43,7 @@ struct AnimInterpolatorInfo
+ 	void (*streamRead)(Stream *stream, Animation *anim);
+ 	void (*streamWrite)(Stream *stream, Animation *anim);
+ 	uint32 (*streamGetSize)(Animation *anim);
++	int32      customDataSize;
+ 
+ 	static void registerInterp(AnimInterpolatorInfo *interpInfo);
+ 	static void unregisterInterp(AnimInterpolatorInfo *interpInfo);
+@@ -56,7 +56,10 @@ struct Animation
+ 	int32    numFrames;
+ 	int32    flags;
+ 	float32  duration;
+-	void    *keyframes;
++	union {
++		void *keyframes;
++		void *pFrames;
++	};
+ 	void    *customData;
+ 
+ 	static Animation *create(AnimInterpolatorInfo*, int32 numFrames,
+diff --git a/src/rwobjects.h b/src/rwobjects.h
+index da95a5c..c16f9e2 100644
+--- a/src/rwobjects.h
++++ b/src/rwobjects.h
+@@ -48,7 +48,10 @@ struct Frame
+ 	Object object;
+ 	LLLink inDirtyList;
+ 	LinkList objectList;
+-	Matrix matrix;
++	union {
++		Matrix matrix;
++		Matrix modelling;
++	};
+ 	Matrix ltm;
+ 
+ 	Frame *child;
+@@ -130,7 +133,10 @@ struct Image
+ 	int32 depth;
+ 	int32 bpp;	// bytes per pixel
+ 	int32 stride;
+-	uint8 *pixels;
++	union {
++		uint8 *pixels;
++		uint8 *cpPixels;
++	};
+ 	uint8 *palette;
+ 
+ 	static int32 numAllocated;
+@@ -367,7 +373,10 @@ struct Texture
+ 	PLUGINBASE
+ 	Raster *raster;
+ 	TexDictionary *dict;
+-	LLLink inDict;
++	union {
++		LLLink inDict;
++		LLLink lInDictionary;
++	};
+ 	char name[32];
+ 	char mask[32];
+ 	uint32 filterAddressing; // VVVVUUUU FFFFFFFF
+@@ -476,9 +485,15 @@ struct Geometry;
+ 
+ struct MorphTarget
+ {
+-	Geometry *parent;
++	union {
++		Geometry *parent;
++		Geometry *parentGeom;
++	};
+ 	Sphere boundingSphere;
+-	V3d *vertices;
++	union {
++		V3d *vertices;
++		V3d *verts;
++	};
+ 	V3d *normals;
+ 
+ 	Sphere calculateBoundingSphere(void) const;
+@@ -491,7 +506,10 @@ struct InstanceDataHeader
+ 
+ struct Triangle
+ {
+-	uint16 v[3];
++	union {
++		uint16 v[3];
++		uint16 vertIndex[3];
++	};
+ 	uint16 matId;
+ };
+ 
+@@ -523,10 +541,16 @@ struct Geometry
+ 	int32 numTexCoordSets;
+ 
+ 	Triangle *triangles;
+-	RGBA *colors;
++	union {
++		RGBA *colors;
++		RGBA *preLitLum;
++	};
+ 	TexCoords *texCoords[8];
+ 
+-	MorphTarget *morphTargets;
++	union {
++		MorphTarget *morphTargets;
++		MorphTarget *morphTarget;
++	};
+ 	MaterialList matList;
+ 
+ 	MeshHeader *meshHeader;
+@@ -881,7 +905,10 @@ struct TexDictionary
+ 	PLUGINBASE
+ 	enum { ID = 6 };
+ 	Object object;
+-	LinkList textures;
++	union {
++		LinkList textures;
++		LinkList texturesInDict;
++	};
+ 	LLLink inGlobalList;
+ 
+ 	static int32 numAllocated;
+diff --git a/src/rwplugins.h b/src/rwplugins.h
+index 51696b6..11f5b9f 100644
+--- a/src/rwplugins.h
++++ b/src/rwplugins.h
+@@ -22,7 +22,10 @@ struct HAnimInterpFrame
+ 
+ struct HAnimNodeInfo
+ {
+-	int32 id;
++	union {
++		int32 id;
++		int32 nodeID;
++	};
+ 	int32 index;
+ 	int32 flags;
+ 	Frame *frame;
+@@ -34,7 +37,10 @@ struct HAnimHierarchy
+ 	int32 numNodes;
+ 	Matrix *matrices;
+ 	void  *matricesUnaligned;
+-	HAnimNodeInfo *nodeInfo;
++	union {
++		HAnimNodeInfo *nodeInfo;
++		HAnimNodeInfo *pNodeInfo;
++	};
+ 	Frame *parentFrame;
+ 	HAnimHierarchy *parentHierarchy;	// mostly unused
+ 	AnimInterpolator *interpolator;

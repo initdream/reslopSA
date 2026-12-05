@@ -1,0 +1,234 @@
+diff --git a/port/linux/platform/osw_linux.cpp b/port/linux/platform/osw_linux.cpp
+index 4a1c38dc4..1f061febe 100644
+--- a/port/linux/platform/osw_linux.cpp
++++ b/port/linux/platform/osw_linux.cpp
+@@ -369,7 +369,7 @@ RwBool psInitialize()
+     RsGlobal.ps = &PsGlobal;
+ 
+     CFileMgr::Initialise();
+-    C_PcSave::SetSaveDirectory(InitUserDirectories());
++    C_PcSave::SetSaveDirectory(PortSaveDirectory());
+     InitialiseLanguage();
+ 
+     gGameState = GS_START_UP;
+@@ -477,7 +477,9 @@ const struct
+     const char *backend;
+     const char *label;
+ } rendererOptions[] = {
+-#if defined(__APPLE__)
++#if defined(GTA_LIBRW)
++    {"librw", "librw (GL3, SDL2)"},
++#elif defined(__APPLE__)
+     // macOS: Metal's (#4680); it has no GL ES, and Vulkan only through MoltenVK
+     {"metal", "Metal"},
+ #else
+@@ -663,6 +665,22 @@ RwBool psSelectDevice()
+             return FALSE;
+         }
+     }
++#ifdef GTA_LIBRW
++    if (const char *wanted = getenv("RESLOPSA_MODE")) {
++        int wantWidth = 0, wantHeight = 0;
++        if (sscanf(wanted, "%dx%d", &wantWidth, &wantHeight) == 2)
++            for (RwInt32 i = 0; i < numModes; i++) {
++                RwEngineGetVideoModeInfo(&vm, i);
++                if (vm.width == wantWidth && vm.height == wantHeight) {
++                    GcurSelVM = i;
++                    FrontEndMenuManager.m_PrefsResolution = i;
++                    FrontEndMenuManager.m_PrefsResolutionDisp = i;
++                    dialogModeToSave = true;
++                    break;
++                }
++            }
++    }
++#endif
+     RwEngineGetVideoModeInfo(&vm, GcurSelVM);
+     FrontEndMenuManager.CurrentOption = 0;
+     if (!RwEngineSetVideoMode(GcurSelVM))
+diff --git a/port/linux/platform/paths.cpp b/port/linux/platform/paths.cpp
+index 629635272..7abba2caa 100644
+--- a/port/linux/platform/paths.cpp
++++ b/port/linux/platform/paths.cpp
+@@ -183,7 +183,9 @@ const char *PortUserDirectory()
+ {
+     static std::string folder;
+     if (folder.empty()) {
+-        const char *own = getenv("GTASA_USER_DIR");
++        const char *own = getenv("RESLOPSA_USER_DIR");
++        if (!own || !*own)
++            own = getenv("GTASA_USER_DIR");
+         const char *data = getenv("XDG_DATA_HOME");
+         const char *home = getenv("HOME");
+         if (!home || !*home) {
+@@ -213,7 +215,9 @@ const char *PortCacheDirectory()
+ {
+     static std::string folder;
+     if (folder.empty()) {
+-        const char *own = getenv("GTASA_USER_DIR");
++        const char *own = getenv("RESLOPSA_USER_DIR");
++        if (!own || !*own)
++            own = getenv("GTASA_USER_DIR");
+         const char *cache = getenv("XDG_CACHE_HOME");
+         const char *home = getenv("HOME");
+         if (!home || !*home) {
+@@ -247,6 +251,23 @@ const char *PortGameUserDirectory()
+     return folder.c_str();
+ }
+ 
++const char *PortSaveDirectory()
++{
++    static std::string folder;
++    if (folder.empty()) {
++        const char *own = getenv("RESLOPSA_SAVE_DIR");
++        if (own && *own) {
++            folder = Absolute(own);
++            while (folder.size() > 1 && folder[folder.size() - 1] == '/')
++                folder.erase(folder.size() - 1);
++            MakeFolders(folder);
++            folder = GamePath(folder);
++        } else
++            folder = PortGameUserDirectory();
++    }
++    return folder.c_str();
++}
++
+ bool PortSelectDataDirectory(int *argc, char **argv)
+ {
+     // the user folder first: a relative $GTASA_USER_DIR is the starting folder's
+diff --git a/port/linux/platform/platform.h b/port/linux/platform/platform.h
+index b7283b19b..1ae5d2de7 100644
+--- a/port/linux/platform/platform.h
++++ b/port/linux/platform/platform.h
+@@ -25,6 +25,7 @@ const char *PortCacheDirectory();
+ // The same folder as the game keeps it (InitUserDirectories): /proc/self/fd/<n> (macOS: a /tmp symlink) if its path is
+ // too long for the game's buffers
+ const char *PortGameUserDirectory();
++const char *PortSaveDirectory();
+ 
+ // ---- $GTASA_PORT_RATE's counters: what the main thread waited on, in nanoseconds since the start, for the rate
+ // trace's long frames (osw_linux.cpp, #4681). Counted only while portRateTrace is set ----
+@@ -261,6 +262,10 @@ bool PortWindowSelectionDialog(PortSelectionDialog *dialog);
+ // ---- movies: osw.cpp's player (osw_linux.cpp) on DirectShow's subset (include/prerelease/dshow.h), which
+ // movie/dshow_ffmpeg.cpp implements on FFmpeg, or stubs/movie_null.cpp's makes no graph ----
+ 
++#ifdef GTA_LIBRW
++#include <rwcore.h>
++#else
+ struct RwCamera;
++#endif
+ // the camera the movies' video window draws with: the game's (Scene.camera)
+ RwCamera *PortMainCamera();
+diff --git a/port/linux/platform/window_sdl2.cpp b/port/linux/platform/window_sdl2.cpp
+index 4d3c829f7..8d678f9b6 100644
+--- a/port/linux/platform/window_sdl2.cpp
++++ b/port/linux/platform/window_sdl2.cpp
+@@ -62,6 +62,9 @@ int gameWidth, gameHeight;  // the video mode's, which the renderer scales to th
+ pthread_t eventThread;
+ unsigned long long lastPump;
+ bool pumpTrace;
++// $GTASA_HEADLESS_FRAMES: a test run quits after that many presented frames, as the null window's does
++int framesLeft = -1;
++bool quitSent;
+ // the trace's longest gap, and the pump that ended it, said at the end
+ unsigned long long longestGap;
+ const char *longestGapUntil;
+@@ -424,6 +427,9 @@ bool PortWindowInitialise()
+         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+         return false;
+     }
++    const char *frames = getenv("GTASA_HEADLESS_FRAMES");
++    if (frames && *frames)
++        framesLeft = atoi(frames);
+     // SDL drops a pad's button presses while none of the app's windows has keyboard focus, as PC's DISCL_FOREGROUND
+     // pads read nothing in the background, and players keep that. A test pad's run often has no focus (a locked Mac
+     // screen, a display with no window manager), so its presses would be lost while its `key` lines, pushed as
+@@ -544,6 +550,13 @@ SDL_Window *MakeWindow(const char *title, int width, int height, bool fullScreen
+         flags |= SDL_WINDOW_METAL | SDL_WINDOW_ALLOW_HIGHDPI;
+ #endif
+     else if (!plainWindow) {
++#ifdef GTA_LIBRW
++        // librw makes and owns the GL context on this window, with its own profile order: the window only has to be
++        // able to take one. The librw camera draws to this window's default framebuffer, so it needs the 24/8 config.
++        SDL_GL_ResetAttributes();
++        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
++        flags |= SDL_WINDOW_OPENGL;
++#else
+         SDL_GL_ResetAttributes();
+         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+@@ -551,6 +564,7 @@ SDL_Window *MakeWindow(const char *title, int width, int height, bool fullScreen
+         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, depthStencil ? 24 : 0);
+         SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, depthStencil ? 8 : 0);
+         flags |= SDL_WINDOW_OPENGL;
++#endif
+     }
+     // the test runs' offscreen driver (a GPU with no display): its window's EGL surface is a pbuffer made at the size
+     // the window is created at and never resized, so a later mode (800x600 windowed, the desktop's 1024x768 full
+@@ -813,6 +827,26 @@ void *PortWindowCreate(const char *title, int width, int height, bool fullScreen
+ {
+     lastError.clear();
+     windowFullScreen = fullScreen;
++#ifdef GTA_LIBRW
++    if (const char *mode = getenv("RESLOPSA_MODE")) {
++        int requestedWidth = 0, requestedHeight = 0;
++        if (sscanf(mode, "%dx%d", &requestedWidth, &requestedHeight) == 2) {
++            width = requestedWidth;
++            height = requestedHeight;
++        }
++    }
++    window = MakeWindow(title, width, height, fullScreen, false);
++    if (getenv("RESLOPSA_TRACE_WINDOW"))
++        fprintf(stderr, "window: %p flags 0x%x %dx%d\n", (void *)window, window ? SDL_GetWindowFlags(window) : 0, width,
++                height);
++    if (window)
++        SDL_ShowWindow(window);
++    if (!window) {
++        lastError = std::string("SDL_CreateWindow: ") + SDL_GetError();
++        fprintf(stderr, "%s\n", lastError.c_str());
++    }
++    return window;
++#endif
+ #if defined(__APPLE__)
+     if (metalWindow) {
+         window = MakeWindow(title, width, height, fullScreen, false);
+@@ -951,6 +985,12 @@ void PortWindowKeepAlive(const char *where)
+ bool PortWindowPollEvent(PortEvent *event)
+ {
+     NotePump("MessageLoop");
++    if (framesLeft == 0 && !quitSent) {
++        quitSent = true;
++        memset(event, 0, sizeof(*event));
++        event->type = PORT_EVENT_QUIT;
++        return true;
++    }
+     ReadTestPad();
+     SDL_Event sdl;
+     while (SDL_PollEvent(&sdl)) {
+@@ -1173,6 +1213,11 @@ bool PortWindowIsShiftDown(bool right)
+ 
+ void PortWindowSwap(bool vsync)
+ {
++    if (framesLeft > 0) {
++        framesLeft--;
++        if (framesLeft % 100 == 0)
++            fprintf(stderr, "headless: %d frames to go\n", framesLeft);
++    }
+     if (!context)
+         return;
+     // on the thread whose context is current (the render queue's): the flip's rwRASTERFLIPWAITVSYNC, which PC's
+@@ -1246,10 +1291,15 @@ void PortWindowGetDrawableSize(int *width, int *height)
+         return;
+     }
+ #endif
++#ifdef GTA_LIBRW
++    if (window)
++        SDL_GetWindowSizeInPixels(window, width, height);
++#else
+     if (window && plainWindow)
+         SDL_GetWindowSizeInPixels(window, width, height);
+     else if (window)
+         SDL_GL_GetDrawableSize(window, width, height);
++#endif
+ }
+ 
+ #if defined(GTASA_PORT_VULKAN)

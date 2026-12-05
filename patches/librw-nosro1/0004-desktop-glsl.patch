@@ -1,0 +1,26 @@
+diff --git a/src/gl/gl3device.cpp b/src/gl/gl3device.cpp
+index 9386700..7ca3441 100644
+--- a/src/gl/gl3device.cpp
++++ b/src/gl/gl3device.cpp
+@@ -75,10 +75,8 @@ const char *shaderDecl120 =
+ "#define VSOUT varying\n"
+ "#define FSIN varying\n"
+ "#define FRAGCOLOR(c) (gl_FragColor = c)\n";
+-const char *shaderDecl320 =
+-"#version 320 es\n"
+-"precision mediump float;\n"
+-"precision mediump usampler2D;\n"
++const char *shaderDecl330 =
++"#version 330\n"
+ "#define VSIN(index) layout(location = index) in\n"
+ "#define VSOUT out\n"
+ "#define FSIN in\n"
+@@ -1843,7 +1841,7 @@ initOpenGL(void)
+ 			shaderDecl = shaderDecl100es;
+ 	}else{
+ 		if(gl3Caps.glversion >= 30)
+-			shaderDecl = shaderDecl320;
++			shaderDecl = shaderDecl330;
+ 		else
+ 			shaderDecl = shaderDecl120;
+ 	}

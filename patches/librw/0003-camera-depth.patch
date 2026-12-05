@@ -1,0 +1,101 @@
+diff --git a/src/gl/gl3device.cpp b/src/gl/gl3device.cpp
+index c817eb8..511c5a3 100644
+--- a/src/gl/gl3device.cpp
++++ b/src/gl/gl3device.cpp
+@@ -1197,11 +1197,11 @@ static void
+ setFrameBuffer(Camera *cam)
+ {
+ 	Raster *fbuf = cam->frameBuffer->parent;
+-	Raster *zbuf = cam->zBuffer->parent;
++	Raster *zbuf = cam->zBuffer ? cam->zBuffer->parent : nil;
+ 	assert(fbuf);
+ 
+ 	Gl3Raster *natfb = PLUGINOFFSET(Gl3Raster, fbuf, nativeRasterOffset);
+-	Gl3Raster *natzb = PLUGINOFFSET(Gl3Raster, zbuf, nativeRasterOffset);
++	Gl3Raster *natzb = zbuf ? PLUGINOFFSET(Gl3Raster, zbuf, nativeRasterOffset) : nil;
+ 	assert(fbuf->type == Raster::CAMERA || fbuf->type == Raster::CAMERATEXTURE);
+ 
+ 	// Have to make sure depth buffer is attached to FB's fbo
+@@ -1217,6 +1217,8 @@ setFrameBuffer(Camera *cam)
+ 				if(oldfb->fbo){
+ 					bindFramebuffer(oldfb->fbo);
+ 					glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
++					if(oldfb->depthRB)
++						glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, oldfb->depthRB);
+ 					bindFramebuffer(natfb->fbo);
+ 				}
+ 				oldfb->fboMate = nil;
+@@ -1235,6 +1237,8 @@ setFrameBuffer(Camera *cam)
+ 		if(natfb->fboMate && natfb->fbo)
+ 			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+ 		natfb->fboMate = nil;
++		if(natfb->fbo && natfb->depthRB)
++			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, natfb->depthRB);
+ 	}
+ }
+ 
+diff --git a/src/gl/gl3raster.cpp b/src/gl/gl3raster.cpp
+index b7c3941..370dc0d 100644
+--- a/src/gl/gl3raster.cpp
++++ b/src/gl/gl3raster.cpp
+@@ -200,6 +200,14 @@ rasterCreateCameraTexture(Raster *raster)
+ 	glGenFramebuffers(1, &natras->fbo);
+ 	bindFramebuffer(natras->fbo);
+ 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, natras->texid, 0);
++
++	glGenRenderbuffers(1, &natras->depthRB);
++	glBindRenderbuffer(GL_RENDERBUFFER, natras->depthRB);
++	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8,
++	                      raster->width < 1 ? 1 : raster->width,
++	                      raster->height < 1 ? 1 : raster->height);
++	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, natras->depthRB);
++
+ 	bindFramebuffer(0);
+ 	natras->fboMate = nil;
+ 
+@@ -813,6 +821,7 @@ createNativeRaster(void *object, int32 offset, int32)
+ 	Gl3Raster *ras = PLUGINOFFSET(Gl3Raster, object, offset);
+ 	ras->texid = 0;
+ 	ras->fbo = 0;
++	ras->depthRB = 0;
+ 	ras->fboMate = nil;
+ 	ras->backingStore = nil;
+ 	return object;
+@@ -840,6 +849,8 @@ destroyNativeRaster(void *object, int32 offset, int32)
+ 			zras->fboMate = nil;
+ 			natras->fboMate = nil;
+ 		}
++		if(natras->depthRB)
++			glDeleteRenderbuffers(1, &natras->depthRB);
+ 		glDeleteFramebuffers(1, &natras->fbo);
+ 		glDeleteTextures(1, &natras->texid);
+ 		break;
+@@ -851,6 +862,8 @@ destroyNativeRaster(void *object, int32 offset, int32)
+ 			if(oldfb->fbo){
+ 				bindFramebuffer(oldfb->fbo);
+ 				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
++				if(oldfb->depthRB)
++					glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, oldfb->depthRB);
+ 			}
+ 			oldfb->fboMate = nil;
+ 		}
+@@ -884,6 +897,7 @@ copyNativeRaster(void *dst, void *, int32 offset, int32)
+ 	Gl3Raster *d = PLUGINOFFSET(Gl3Raster, dst, offset);
+ 	d->texid = 0;
+ 	d->fbo = 0;
++	d->depthRB = 0;
+ 	d->fboMate = nil;
+ 	d->backingStore = nil;
+ 	return dst;
+diff --git a/src/gl/rwgl3.h b/src/gl/rwgl3.h
+index 65eb777..e2b8632 100644
+--- a/src/gl/rwgl3.h
++++ b/src/gl/rwgl3.h
+@@ -277,6 +277,7 @@ struct Gl3Raster
+ 	int32 maxAnisotropy;
+ 
+ 	uint32 fbo;		// used for camera texture only!
++	uint32 depthRB;		// depth renderbuffer of a camera texture's fbo
+ 	Raster *fboMate;	// color or zbuffer raster mate of this one
+ 	RasterLevels *backingStore;	// if we can't read back GPU memory but have to
+ };
