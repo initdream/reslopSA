@@ -1,0 +1,152 @@
+diff --git a/src/Game/FrontEnd/MenuSystem.cpp b/src/Game/FrontEnd/MenuSystem.cpp
+index 3893ad10f..3d3ce0af9 100644
+--- a/src/Game/FrontEnd/MenuSystem.cpp
++++ b/src/Game/FrontEnd/MenuSystem.cpp
+@@ -110,18 +110,22 @@ uint8 CMenuSystem::CreateNewMenu(uint8 type, char *Header, float x, float y, flo
+ 
+ void CMenuSystem::SwitchOffMenu(uint8 id)
+ {
+-    if (MenuInUse[id])
+-    {
+-        delete MenuNumber[id];
+-        num_menus_in_use--;
+-        MenuInUse[id] = false;
++    if (id >= MAX_NUM_MENUS || !MenuInUse[id])
++        return;
+ 
+-        CurrentMenuInUse = 0;
+-        while (!MenuInUse[CurrentMenuInUse] && CurrentMenuInUse < MAX_NUM_MENUS)
+-            CurrentMenuInUse++;
++    delete MenuNumber[id];
++    MenuNumber[id] = NULL;
++    MenuInUse[id] = false;
++    num_menus_in_use--;
+ 
+-        if (CurrentMenuInUse == MAX_NUM_MENUS)
+-            CurrentMenuInUse = 0;
++    CurrentMenuInUse = 0;
++    for (uint8 i = 0; i < MAX_NUM_MENUS; i++)
++    {
++        if (MenuInUse[i])
++        {
++            CurrentMenuInUse = i;
++            break;
++        }
+     }
+ }
+ 
+@@ -131,14 +135,12 @@ void CMenuSystem::Process(int8 menu_num)
+     {
+         for (uint8 count = 0; count < MAX_NUM_MENUS; count++)
+         {
+-            if (count != CurrentMenuInUse)
+-            {
+-                if (MenuInUse[count])
+-                    Display(count, false);
+-            }
++            if (count != CurrentMenuInUse && MenuInUse[count])
++                Display(count, false);
+         }
+ 
+-        if (MenuInUse[CurrentMenuInUse])
++        if (CurrentMenuInUse >= 0 && CurrentMenuInUse < MAX_NUM_MENUS &&
++            MenuInUse[CurrentMenuInUse] && MenuNumber[CurrentMenuInUse])
+         {
+             Display(CurrentMenuInUse, true);
+ 
+@@ -146,21 +148,19 @@ void CMenuSystem::Process(int8 menu_num)
+                 Input(CurrentMenuInUse);
+         }
+     }
+-    else
++    else if (menu_num >= 0 && menu_num < MAX_NUM_MENUS &&
++             MenuInUse[menu_num] && MenuNumber[menu_num])
+     {
+-        if (MenuInUse[menu_num])
+-        {
+-            Display(menu_num, true);
++        Display(menu_num, true);
+ 
+-            if (MenuNumber[menu_num]->InputEnabled)
+-                Input(menu_num);
+-        }
++        if (MenuNumber[menu_num]->InputEnabled)
++            Input(menu_num);
+     }
+ }
+ 
+ int8 CMenuSystem::CheckForAccept(uint8 id)
+ {
+-    if (MenuInUse[id])
++    if (id < MAX_NUM_MENUS && MenuInUse[id] && MenuNumber[id])
+         return MenuNumber[id]->CurrentOptionInUse;
+ 
+     return MENU_NONE;
+@@ -168,7 +168,7 @@ int8 CMenuSystem::CheckForAccept(uint8 id)
+ 
+ int8 CMenuSystem::CheckForSelected(uint8 id)
+ {
+-    if (MenuInUse[id])
++    if (id < MAX_NUM_MENUS && MenuInUse[id] && MenuNumber[id])
+         return MenuNumber[id]->CurrentSelectedItem;
+ 
+     return MENU_NONE;
+@@ -176,6 +176,9 @@ int8 CMenuSystem::CheckForSelected(uint8 id)
+ 
+ void CMenuSystem::Input(uint8 id)
+ {
++    if (id >= MAX_NUM_MENUS || !MenuNumber[id])
++        return;
++
+     switch (MenuNumber[id]->type)
+     {
+     case MENU_TYPE_STANDARD:
+@@ -191,16 +194,26 @@ void CMenuSystem::Input(uint8 id)
+ // loop and keeps the item's address in edi, where the original reloads the menu each time
+ void CMenuSystem::InputStandardMenu(uint8 id)
+ {
++    if (id >= MAX_NUM_MENUS || !MenuNumber[id])
++        return;
++
+     if (CurrentMenuInUse < 0)
+         CurrentMenuInUse = MAX_NUM_MENUS - 1;
+-    while (!MenuInUse[CurrentMenuInUse] && CurrentMenuInUse > 0)
++    else if (CurrentMenuInUse >= MAX_NUM_MENUS)
++        CurrentMenuInUse = 0;
++
++    while (CurrentMenuInUse > 0 && !MenuInUse[CurrentMenuInUse])
+         CurrentMenuInUse--;
+ 
+     if (CurrentMenuInUse >= MAX_NUM_MENUS)
+         CurrentMenuInUse = 0;
+-    while (!MenuInUse[CurrentMenuInUse] && CurrentMenuInUse < MAX_NUM_MENUS)
++
++    while (CurrentMenuInUse < MAX_NUM_MENUS && !MenuInUse[CurrentMenuInUse])
+         CurrentMenuInUse++;
+ 
++    if (CurrentMenuInUse >= MAX_NUM_MENUS)
++        CurrentMenuInUse = 0;
++
+     if (CPad::GetPad(0)->ButtonTriangleJustDown())
+     {
+         if (TIMER_NOT_PAUSED)
+@@ -269,6 +282,9 @@ void CMenuSystem::InputStandardMenu(uint8 id)
+ 
+ void CMenuSystem::InputGridMenu(uint8 id)
+ {
++    if (id >= MAX_NUM_MENUS || !MenuNumber[id])
++        return;
++
+     if (CPad::GetPad(0)->ButtonCrossJustDown() ||
+         (TIMER_PAUSED && CPad::GetPad(0)->NewKeyState.kENTER &&
+          !CPad::GetPad(0)->OldKeyState.kENTER))
+@@ -312,6 +328,9 @@ void CMenuSystem::InputGridMenu(uint8 id)
+ 
+ void CMenuSystem::Display(uint8 id, bool8 selected)
+ {
++    if (id >= MAX_NUM_MENUS || !MenuNumber[id])
++        return;
++
+     switch (MenuNumber[id]->type)
+     {
+     case MENU_TYPE_STANDARD:

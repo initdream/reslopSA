@@ -1,0 +1,80 @@
+diff --git a/src/Game/Control/garages.cpp b/src/Game/Control/garages.cpp
+index 4dd01f44a..f92c9c6d6 100644
+--- a/src/Game/Control/garages.cpp
++++ b/src/Game/Control/garages.cpp
+@@ -2384,7 +2384,11 @@ void CGarage::NeatlyLineUpStoredCars(CStoredCar *aStoredCars)
+     Offset *= GARAGE_IMPOUND_CAR_SPACING;
+     StartCoors -= Offset;
+ 
++#if defined(GTA_FIXES)
++    while (Cars < MAX_STORED_CARS_IN_IMPOUND && aStoredCars[Cars].ModelIndex)
++#else
+     while (aStoredCars[Cars].ModelIndex && Cars < MAX_STORED_CARS_IN_IMPOUND)
++#endif
+     {
+         aStoredCars[Cars].CoorX = StartCoors.x + Offset.x * Cars;
+         aStoredCars[Cars].CoorY = StartCoors.y + Offset.y * Cars;
+diff --git a/src/Game/Weapons/BulletInfo.cpp b/src/Game/Weapons/BulletInfo.cpp
+index 6d5e20255..1c76943f3 100644
+--- a/src/Game/Weapons/BulletInfo.cpp
++++ b/src/Game/Weapons/BulletInfo.cpp
+@@ -60,7 +60,11 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType, CV
+ {
+     int32 i = 0;
+ 
++#if defined(GTA_FIXES)
++    while (i < MAX_BULLETS && gaBulletInfo[i].m_bBulletActive)
++#else
+     while (gaBulletInfo[i].m_bBulletActive && i < MAX_BULLETS)
++#endif
+     {
+         i++;
+     }
+diff --git a/src/Game/Weapons/Explosion.cpp b/src/Game/Weapons/Explosion.cpp
+index b7cbbdec0..7b7e34cb8 100644
+--- a/src/Game/Weapons/Explosion.cpp
++++ b/src/Game/Weapons/Explosion.cpp
+@@ -334,7 +334,11 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionO
+ 
+     // original bug: tests the slot before the bound, so a full table reads gaExplosion[MAX_EXPLOSIONS]
+     int32 I = 0;
++#if defined(GTA_FIXES)
++    while (I < MAX_EXPLOSIONS && gaExplosion[I].m_cExplosionActive)
++#else
+     while (gaExplosion[I].m_cExplosionActive && I < MAX_EXPLOSIONS)
++#endif
+     {
+         I++;
+     }
+diff --git a/src/Game/Weapons/ProjectileInfo.cpp b/src/Game/Weapons/ProjectileInfo.cpp
+index 0de5a039e..42acea993 100644
+--- a/src/Game/Weapons/ProjectileInfo.cpp
++++ b/src/Game/Weapons/ProjectileInfo.cpp
+@@ -251,7 +251,11 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
+     {
+         // original bug: tests the slot before the bound, so a full table reads gaProjectileInfo[MAX_PROJECTILES]
+         int32 i = 0;
++#if defined(GTA_FIXES)
++        while (i < MAX_PROJECTILES && gaProjectileInfo[i].m_bProjectileActive)
++#else
+         while (gaProjectileInfo[i].m_bProjectileActive && i < MAX_PROJECTILES)
++#endif
+         {
+             i++;
+         }
+diff --git a/src/Game/Weapons/ShotInfo.cpp b/src/Game/Weapons/ShotInfo.cpp
+index f05b4a38b..7ed70601c 100644
+--- a/src/Game/Weapons/ShotInfo.cpp
++++ b/src/Game/Weapons/ShotInfo.cpp
+@@ -54,7 +54,11 @@ bool CShotInfo::AddShot(CEntity *pEntShotOwner, eWeaponType eShotType, CVector v
+     int32 nRandTableIndex;
+     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(eShotType, WEAPONSKILL_STD);
+ 
++#if defined(GTA_FIXES)
++    while (i < MAX_SHOTS && gaShotInfo[i].m_bShotActive)
++#else
+     while (gaShotInfo[i].m_bShotActive && i < MAX_SHOTS)
++#endif
+     {
+         i++;
+     }

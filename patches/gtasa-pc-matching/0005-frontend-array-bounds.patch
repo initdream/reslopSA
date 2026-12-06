@@ -1,0 +1,270 @@
+diff --git a/src/Game/FrontEnd/MenuSystem.cpp b/src/Game/FrontEnd/MenuSystem.cpp
+--- a/src/Game/FrontEnd/MenuSystem.cpp
++++ b/src/Game/FrontEnd/MenuSystem.cpp
+@@ -243,10 +243,17 @@
+     {
+         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
+         MenuNumber[id]->CurrentSelectedItem--;
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem >= 0 &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem--;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem >= 0)
+             MenuNumber[id]->CurrentSelectedItem--;
++#endif
+     }
+ 
+     if (CPad::GetPad(0)->GetAnaloguePadDown() ||
+@@ -255,28 +262,49 @@
+     {
+         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
+         MenuNumber[id]->CurrentSelectedItem++;
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem++;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+             MenuNumber[id]->CurrentSelectedItem++;
++#endif
+     }
+ 
+     if (MenuNumber[id]->CurrentSelectedItem < 0)
+     {
+         MenuNumber[id]->CurrentSelectedItem = MenuNumber[id]->TotalItemsInThisMenu - 1;
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem >= 0 &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem--;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem >= 0)
+             MenuNumber[id]->CurrentSelectedItem--;
++#endif
+     }
+ 
+     if (MenuNumber[id]->CurrentSelectedItem >= MenuNumber[id]->TotalItemsInThisMenu)
+     {
+         MenuNumber[id]->CurrentSelectedItem = 0;
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem++;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+             MenuNumber[id]->CurrentSelectedItem++;
++#endif
+     }
+ }
+ 
+@@ -611,19 +639,33 @@
+     MenuNumber[id]->ItemActive[10] = active11;
+     MenuNumber[id]->ItemActive[11] = active12;
+ 
++#if defined(GTA_FIXES)
++    while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++           (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++            !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++        MenuNumber[id]->CurrentSelectedItem++;
++#else
+     while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+             !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+            MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+         MenuNumber[id]->CurrentSelectedItem++;
++#endif
+ 
+     if (MenuNumber[id]->CurrentSelectedItem >= MenuNumber[id]->TotalItemsInThisMenu)
+     {
+         MenuNumber[id]->CurrentSelectedItem = 0;
+ 
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem++;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+             MenuNumber[id]->CurrentSelectedItem++;
++#endif
+     }
+ 
+     if (MenuNumber[id]->CurrentSelectedItem >= MenuNumber[id]->TotalItemsInThisMenu)
+@@ -634,19 +676,33 @@
+ {
+     MenuNumber[id]->ItemActive[item] = active;
+ 
++#if defined(GTA_FIXES)
++    while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++           (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++            !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++        MenuNumber[id]->CurrentSelectedItem++;
++#else
+     while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+             !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+            MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+         MenuNumber[id]->CurrentSelectedItem++;
++#endif
+ 
+     if (MenuNumber[id]->CurrentSelectedItem >= MenuNumber[id]->TotalItemsInThisMenu)
+     {
+         MenuNumber[id]->CurrentSelectedItem = 0;
+ 
++#if defined(GTA_FIXES)
++        while (MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu &&
++               (!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
++                !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]))
++            MenuNumber[id]->CurrentSelectedItem++;
++#else
+         while ((!MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem] ||
+                 !MenuNumber[id]->Item[0][MenuNumber[id]->CurrentSelectedItem][0]) &&
+                MenuNumber[id]->CurrentSelectedItem < MenuNumber[id]->TotalItemsInThisMenu)
+             MenuNumber[id]->CurrentSelectedItem++;
++#endif
+     }
+ 
+     if (MenuNumber[id]->CurrentSelectedItem >= MenuNumber[id]->TotalItemsInThisMenu)
+diff --git a/src/Game/Core/FileLoader_overlay.cpp b/src/Game/Core/FileLoader_overlay.cpp
+index b79422117..780aef89f 100644
+--- a/src/Game/Core/FileLoader_overlay.cpp
++++ b/src/Game/Core/FileLoader_overlay.cpp
+@@ -2327,7 +2327,11 @@ void CStreaming::LoadCdDirectory()
+     // original bug: the name is read before the bound is tested, so with all eight images in use it reads past
+     // ms_files
+     i = 0;
++#if defined(GTA_FIXES)
++    while (i < NUM_STREAMING_FILES && ms_files[i].m_name[0] != '\0')
++#else
+     while (ms_files[i].m_name[0] != '\0' && i < NUM_STREAMING_FILES)
++#endif
+     {
+         if (ms_files[i].m_bRegister)
+             LoadCdDirectory(ms_files[i].m_name, i);
+diff --git a/src/Game/FrontEnd/Radar.cpp b/src/Game/FrontEnd/Radar.cpp
+index e37760cc0..027927704 100644
+--- a/src/Game/FrontEnd/Radar.cpp
++++ b/src/Game/FrontEnd/Radar.cpp
+@@ -756,8 +756,13 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColou
+ {
+     UInt32 Index = 0;
+ 
++#if defined(GTA_FIXES)
++    while (Index < NUM_RADAR_TRACES && ms_RadarTrace[Index].bTrackingBlip)
++        Index++;
++#else
+     while (ms_RadarTrace[Index].bTrackingBlip && Index < NUM_RADAR_TRACES)
+         Index++;
++#endif
+ 
+     if (Index < NUM_RADAR_TRACES)
+     {
+@@ -800,8 +805,13 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
+ {
+     UInt32 Index = 0;
+ 
++#if defined(GTA_FIXES)
++    while (Index < NUM_RADAR_TRACES && ms_RadarTrace[Index].bTrackingBlip)
++        Index++;
++#else
+     while (ms_RadarTrace[Index].bTrackingBlip && Index < NUM_RADAR_TRACES)
+         Index++;
++#endif
+ 
+     if (Index < NUM_RADAR_TRACES)
+     {
+diff --git a/src/Game/Text/messages.cpp b/src/Game/Text/messages.cpp
+index 973a9dbd2..9796aba93 100644
+--- a/src/Game/Text/messages.cpp
++++ b/src/Game/Text/messages.cpp
+@@ -97,7 +97,11 @@ Bool8 CMessages::GxtStringCompare(char *pGxtString1, char *pGxtString2, UInt16 N
+     if (FirstLength != SecondLength && (FirstLength < NumOfCharsToCompare || SecondLength < NumOfCharsToCompare))
+         return false;
+ 
++#if defined(GTA_FIXES)
++    while (loop < NumOfCharsToCompare && pGxtString1[loop] != 0)
++#else
+     while (pGxtString1[loop] != 0 && loop < NumOfCharsToCompare)
++#endif
+     {
+         if (pGxtString1[loop] != pGxtString2[loop])
+             return false;
+@@ -389,7 +393,12 @@ void CMessages::AddToPreviousBriefArray(char *pText, Int32 NumToInsert, Int32 Nu
+     UInt16 NumberOfPreviousBriefs = 0;
+     Int16 copy_loop;
+ 
++#if defined(GTA_FIXES)
++    while (NumberOfPreviousBriefs < MAX_NUM_PREVIOUS_BRIEFS &&
++           PreviousBriefs[NumberOfPreviousBriefs].pMessage != NULL)
++#else
+     while (PreviousBriefs[NumberOfPreviousBriefs].pMessage != NULL && NumberOfPreviousBriefs < MAX_NUM_PREVIOUS_BRIEFS)
++#endif
+     {
+         if (PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert == NumToInsert &&
+             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert2 == NumToInsert2 &&
+diff --git a/src/Game/Vehicles/Planes.cpp b/src/Game/Vehicles/Planes.cpp
+index 39c267f2d..fb1249471 100644
+--- a/src/Game/Vehicles/Planes.cpp
++++ b/src/Game/Vehicles/Planes.cpp
+@@ -565,7 +565,11 @@ void CPlane::ProcessFlyingCarStuff()
+                                                  CTimer::GetTimeStep());
+ #endif
+                 // original bug: reads past BouncingPanels[2] into ChassisDoor
++#if defined(GTA_FIXES)
++                for (int i = 0; i < NUM_BOUNCING_PANELS; i++)
++#else
+                 for (int i = 0; i <= NUM_BOUNCING_PANELS; i++)
++#endif
+                 {
+                     if (BouncingPanels[i].m_nComponentIndex == nComp)
+                     {
+@@ -947,7 +951,11 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
+                     nClosestComponent <= PLANE_GEAR_R)
+                 {
+                     // the original walks four panels: the fourth reads past BouncingPanels into ChassisDoor
++#if defined(GTA_FIXES)
++                    for (int i = 0; i < NUM_BOUNCING_PANELS; i++)
++#else
+                     for (int i = 0; i <= 3; i++)
++#endif
+                     {
+                         if (BouncingPanels[i].GetCompIndex() == -1)
+                         {
+diff --git a/src/Game/ModelInfo/VehicleModelInfo.cpp b/src/Game/ModelInfo/VehicleModelInfo.cpp
+--- a/src/Game/ModelInfo/VehicleModelInfo.cpp
++++ b/src/Game/ModelInfo/VehicleModelInfo.cpp
+@@ -1823,7 +1823,11 @@
+ {
+     int32 count = 0;
+ 
++#if defined(GTA_FIXES)
++    while (count < NUM_VEHICLE_REMAPS && m_remaps[count] != -1)
++#else
+     while (m_remaps[count] != -1 && count < NUM_VEHICLE_REMAPS)
++#endif
+         count++;
+ 
+     return count;
+@@ -1832,6 +1836,10 @@
+ void CVehicleModelInfo::AddRemap(int16 txdIndex)
+ {
+     int32 index = GetNumRemaps();
++#if defined(GTA_FIXES)
++    if (index >= NUM_VEHICLE_REMAPS)
++        return;
++#endif
+     m_remaps[index] = txdIndex;
+ }
+ 

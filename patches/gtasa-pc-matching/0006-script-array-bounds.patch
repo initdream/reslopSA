@@ -1,0 +1,129 @@
+diff --git a/src/Game/Control/pathfind.cpp b/src/Game/Control/pathfind.cpp
+index 8c410c532..c0624c4bd 100644
+--- a/src/Game/Control/pathfind.cpp
++++ b/src/Game/Control/pathfind.cpp
+@@ -2664,18 +2664,36 @@ void CPathFind::AddInteriorLink(Int32 Node1, Int32 Node2)
+     Int32 FreeLink;
+ 
+     FreeLink = 0;
++#if defined(GTA_FIXES)
++    while (FreeLink < MAX_NUM_INTERIOR_NODE_LINKS && ConnectsToGiven[Node1][FreeLink] >= 0)
++    {
++        FreeLink++;
++    }
++    if (FreeLink < MAX_NUM_INTERIOR_NODE_LINKS)
++        ConnectsToGiven[Node1][FreeLink] = Node2;
++#else
+     while (ConnectsToGiven[Node1][FreeLink] >= 0 && FreeLink < MAX_NUM_INTERIOR_NODE_LINKS)
+     {
+         FreeLink++;
+     }
+     ConnectsToGiven[Node1][FreeLink] = Node2;
++#endif
+ 
+     FreeLink = 0;
++#if defined(GTA_FIXES)
++    while (FreeLink < MAX_NUM_INTERIOR_NODE_LINKS && ConnectsToGiven[Node2][FreeLink] >= 0)
++    {
++        FreeLink++;
++    }
++    if (FreeLink < MAX_NUM_INTERIOR_NODE_LINKS)
++        ConnectsToGiven[Node2][FreeLink] = Node1;
++#else
+     while (ConnectsToGiven[Node2][FreeLink] >= 0 && FreeLink < MAX_NUM_INTERIOR_NODE_LINKS)
+     {
+         FreeLink++;
+     }
+     ConnectsToGiven[Node2][FreeLink] = Node1;
++#endif
+ }
+ 
+ void CPathFind::AddInteriorLinkToExternalNode(Int32 Node, CNodeAddress ExternalNode)
+diff --git a/src/Game/Control/script4.cpp b/src/Game/Control/script4.cpp
+index 5e5813469..45bf60d52 100644
+--- a/src/Game/Control/script4.cpp
++++ b/src/Game/Control/script4.cpp
+@@ -1177,8 +1177,16 @@ int32 CTheScripts::AddScriptSphere(UInt32 SphereId, CVector CentreCoords, float
+     UInt32 Index = 0;
+ 
+     // original bug: no check that a free slot was found (Index 16 writes past the array)
++#if defined(GTA_FIXES)
++    while (Index < NUM_SCRIPT_SPHERES && ScriptSphereArray[Index].bUsed)
++        Index++;
++
++    if (Index >= NUM_SCRIPT_SPHERES)
++        return -1;
++#else
+     while (ScriptSphereArray[Index].bUsed && Index < NUM_SCRIPT_SPHERES)
+         Index++;
++#endif
+     ScriptSphereArray[Index].bUsed = TRUE;
+     ScriptSphereArray[Index].UniqueId = SphereId + Index;
+     ScriptSphereArray[Index].Centre = CentreCoords;
+diff --git a/src/Game/Control/script9.cpp b/src/Game/Control/script9.cpp
+index 02b8bb9f0..8a75be317 100644
+--- a/src/Game/Control/script9.cpp
++++ b/src/Game/Control/script9.cpp
+@@ -76,10 +76,20 @@ int32 CTheScripts::AddScriptEffectSystem(FxSystem_c *pNewFXSystem)
+     UInt32 Index = 0;
+ 
+     // the slot search has no found test: a full array writes past its end
++#if defined(GTA_FIXES)
++    while (Index < NUM_SCRIPT_EFFECT_SYSTEMS && ScriptEffectSystemArray[Index].bUsed)
++    {
++        Index++;
++    }
++
++    if (Index >= NUM_SCRIPT_EFFECT_SYSTEMS)
++        return -1;
++#else
+     while ((ScriptEffectSystemArray[Index].bUsed) && (Index < NUM_SCRIPT_EFFECT_SYSTEMS))
+     {
+         Index++;
+     }
++#endif
+ 
+     ScriptEffectSystemArray[Index].bUsed = TRUE;
+     ScriptEffectSystemArray[Index].pFXSystem = pNewFXSystem;
+@@ -109,10 +119,20 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY, floa
+     UInt32 Index = 0;
+ 
+     // as in AddScriptEffectSystem, no found test: a full array writes past its end
++#if defined(GTA_FIXES)
++    while (Index < NUM_SCRIPT_SEARCHLIGHTS && ScriptSearchLightArray[Index].bUsed)
++    {
++        Index++;
++    }
++
++    if (Index >= NUM_SCRIPT_SEARCHLIGHTS)
++        return -1;
++#else
+     while ((ScriptSearchLightArray[Index].bUsed) && (Index < NUM_SCRIPT_SEARCHLIGHTS))
+     {
+         Index++;
+     }
++#endif
+ 
+     ScriptSearchLightArray[Index].bUsed = TRUE;
+     ScriptSearchLightArray[Index].bClipIfColliding = FALSE;
+@@ -610,10 +630,20 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ, float
+     UInt8 red, green, blue, alpha;
+ 
+     // as in AddScriptEffectSystem, no found test: a full array writes past its end
++#if defined(GTA_FIXES)
++    while (Index < NUM_SCRIPT_CHECKPOINTS && ScriptCheckpointArray[Index].bUsed)
++    {
++        Index++;
++    }
++
++    if (Index >= NUM_SCRIPT_CHECKPOINTS)
++        return -1;
++#else
+     while ((ScriptCheckpointArray[Index].bUsed) && (Index < NUM_SCRIPT_CHECKPOINTS))
+     {
+         Index++;
+     }
++#endif
+ 
+     ScriptCheckpointArray[Index].bUsed = TRUE;
+ 
