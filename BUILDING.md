@@ -2,7 +2,7 @@
 
 ## Dependencies
 
-- CMake 3.16 or later and clang/clang++
+- Python 3, CMake 3.16 or later and GCC or Clang
 - SDL2, OpenGL, pkg-config
 - OpenAL and FFmpeg for sound, movies and user tracks
 - A GTA San Andreas PC installation
@@ -18,7 +18,8 @@ patch series to the game and librw checkouts. `--check` only reports; the CMake
 configure runs it and lists the pending patches.
 
 The submodule working trees are expected to be dirty after bootstrap. Do not commit
-inside them; the superproject records the pins.
+inside them; the superproject records the pins. `--arch aarch64` adds the optional
+`patches/gtasa-pc-matching/aarch64` series; the default follows the host architecture.
 
 The game's EAX header is used from the pinned checkout at
 `vendor/gtasa-pc-matching/deps/eax40/include/eax.h`; reslopSA carries no copy. If the
@@ -58,6 +59,33 @@ cmake --build build-gles -j"$(nproc)"
 
 This path is verified in game with Mesa: the diagnostics line reports
 `OpenGL ES 3.2 Mesa`.
+
+## AArch64 / ARM64
+
+The aarch64 series is applied automatically when bootstrapping on an ARM64 host, or
+explicitly when cross-building:
+
+```sh
+python3 tools/bootstrap.py --arch aarch64 --flavor nosro1
+cmake -S . -B build-arm \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DRESLOPSA_LIBRW_FLAVOR=nosro1 \
+    -DRESLOPSA_LIBRW_FORCE_GLES=ON \
+    -DRESLOPSA_LIBRW_PLATFORM=GL3 \
+    -DRESLOPSA_LIBRW_GFXLIB=SDL2
+cmake --build build-arm -j"$(nproc)"
+```
+
+`GTASA_PORT_ARCH` follows the target processor and can also be set explicitly to
+`aarch64`. The optional patch series carries the ARM/older-library compatibility for
+the port headers and platform code; the x86_64 build does not apply it. The resulting
+binary is `build-arm/port/librw/reslopsa`.
+
+The ARM build is verified with the nosro1 GLES renderer. Sound needs OpenAL Soft
+1.21 or later; distributions that ship 1.19 have no `AL_SOFT_callback_buffer` and must
+build OpenAL Soft from source or use a bundled newer library. If a target lacks OpenAL,
+FFmpeg or recent SDL2/Vulkan headers, the media and audio paths can be disabled with
+`-DGTASA_PORT_AUDIO=null -DGTASA_PORT_MOVIES=null -DGTASA_PORT_USERTRACKS=null`.
 
 ## External librw checkout
 

@@ -1,0 +1,152 @@
+--- a/port/linux/include/windows.h
++++ b/port/linux/include/windows.h
+@@ -204,8 +204,10 @@
+ void WINAPI EnterCriticalSection(LPCRITICAL_SECTION section);
+ void WINAPI LeaveCriticalSection(LPCRITICAL_SECTION section);
+ void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section);
++#if !defined(__aarch64__)
+ LONG WINAPI InterlockedIncrement(LONG volatile *value);
+ LONG WINAPI InterlockedDecrement(LONG volatile *value);
++#endif
+ #if defined(__LP64__) && defined(__cplusplus)
+ /* the game's own counters that Windows' LONG was spelled long for (AEDataStream's m_cRefs): 64-bit on LP64 */
+ static inline long InterlockedIncrement(long volatile *value) { return __sync_add_and_fetch(value, 1); }
+--- a/port/linux/platform/win32.cpp
++++ b/port/linux/platform/win32.cpp
+@@ -624,8 +624,10 @@
+     section->DebugInfo = NULL;
+ }
+ 
++#if !defined(__aarch64__)
+ LONG WINAPI InterlockedIncrement(LONG volatile *value) { return __sync_add_and_fetch(value, 1); }
+ LONG WINAPI InterlockedDecrement(LONG volatile *value) { return __sync_sub_and_fetch(value, 1); }
++#endif
+ 
+ LPSTR WINAPI lstrcpyA(LPSTR destination, LPCSTR source) { return strcpy(destination, source); }
+ LPSTR WINAPI lstrcatA(LPSTR destination, LPCSTR source) { return strcat(destination, source); }
+--- a/port/linux/include/gtasa_linux_compat.h
++++ b/port/linux/include/gtasa_linux_compat.h
+@@ -119,7 +119,9 @@
+ #endif
+ #undef RAND_MAX
+ #define RAND_MAX 0x7fff
++#ifndef GTASA_NO_RAND_MACRO
+ #define rand gtasa_rand
+ #define srand gtasa_srand
++#endif
+ 
+ #endif
+--- a/port/linux/platform/diagnostics.cpp
++++ b/port/linux/platform/diagnostics.cpp
+@@ -719,7 +719,11 @@
+     PFN_vkCreateInstance createInstance = (PFN_vkCreateInstance)getProc(NULL, "vkCreateInstance");
+     VkApplicationInfo application = {VK_STRUCTURE_TYPE_APPLICATION_INFO};
+     application.pApplicationName = "gta_sa --diagnose";
++#ifdef VK_API_VERSION_1_3
+     application.apiVersion = VK_API_VERSION_1_3;
++#else
++    application.apiVersion = VK_API_VERSION_1_2;
++#endif
+     VkInstanceCreateInfo info = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+     info.pApplicationInfo = &application;
+     VkInstance instance = NULL;
+@@ -777,6 +781,7 @@
+             push = push || strcmp(extensions[e].extensionName, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) == 0;
+         }
+         bool dynamicRendering = false;
++#ifdef VK_API_VERSION_1_3
+         if (properties.apiVersion >= VK_API_VERSION_1_3 && vkGetPhysicalDeviceFeatures2) {
+             VkPhysicalDeviceVulkan13Features features13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+             VkPhysicalDeviceFeatures2 features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+@@ -784,6 +789,7 @@
+             vkGetPhysicalDeviceFeatures2(devices[i], &features);
+             dynamicRendering = features13.dynamicRendering != VK_FALSE;
+         }
++#endif
+         uint32_t numFamilies = 0;
+         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &numFamilies, NULL);
+         std::vector<VkQueueFamilyProperties> families(numFamilies);
+@@ -793,8 +799,10 @@
+         for (uint32_t f = 0; f < numFamilies; f++)
+             graphics = graphics || (families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT);
+         std::string missing;
++#ifdef VK_API_VERSION_1_3
+         if (properties.apiVersion < VK_API_VERSION_1_3)
+             missing += ", Vulkan 1.3";
++#endif
+         if (!swapchain)
+             missing += ", VK_KHR_swapchain";
+         if (!push)
+--- a/port/linux/platform/window_sdl2.cpp
++++ b/port/linux/platform/window_sdl2.cpp
+@@ -208,6 +208,7 @@
+     return -1;
+ }
+ 
++#if SDL_VERSION_ATLEAST(2, 0, 16)
+ void AttachTestJoystick(const char *typeName)
+ {
+     int type = -1;
+@@ -258,6 +259,12 @@
+         fprintf(stderr, "test pad: %s\n", SDL_GetError());
+ }
+ 
++#else
++void AttachTestJoystick(const char *) {}
++void AttachTestPad() {}
++void DetachTestPad() {}
++#endif
++
+ void StartTestPads()
+ {
+     const char *path = getenv("GTASA_PORT_TEST_PAD");
+@@ -1292,12 +1299,20 @@
+     }
+ #endif
+ #ifdef GTA_LIBRW
+-    if (window)
++    if (window) {
++#if SDL_VERSION_ATLEAST(2, 0, 18)
+         SDL_GetWindowSizeInPixels(window, width, height);
+ #else
++        SDL_GL_GetDrawableSize(window, width, height);
++#endif
++    }
++#else
++#if SDL_VERSION_ATLEAST(2, 0, 18)
+     if (window && plainWindow)
+         SDL_GetWindowSizeInPixels(window, width, height);
+-    else if (window)
++    else
++#endif
++    if (window)
+         SDL_GL_GetDrawableSize(window, width, height);
+ #endif
+ }
+--- a/port/linux/stubs/audio_null.cpp
++++ b/port/linux/stubs/audio_null.cpp
+@@ -125,6 +125,7 @@
+ int CAEStreamingChannel::GetActiveTrackID() { return -1; }
+ int CAEStreamingChannel::GetPlayingTrackID() { return -1; }
+ void CAEStreamingChannel::Pause() {}
++void CAEStreamingChannel::Stop(bool) {}
+ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *, Int8, bool) { return 0; }
+ int CAEStreamingChannel::SetNextStream(CAEStreamingDecoder *) { return 0; }
+ void CAEStreamingChannel::SetReady() {}
+--- a/src/Game/Task/TaskSeekEntity.h
++++ b/src/Game/Task/TaskSeekEntity.h
+@@ -11,10 +11,14 @@
+ #include "../Maths/Vector2D.h"
+ #include "Task.h"
+ #include "TaskCar.h"
++#include "../Vehicles/Vehicle.h"
++#include "../ModelInfo/VehicleModelInfo.h"
+ #include "TaskTimer.h"
+ #include "TaskTypes.h"
+ #include "TaskGoTo.h"
++#include "TaskBasic.h"
+ #include "../Peds/PlayerPed.h"
++#include "../Peds/PedGroup.h"
+ #include "../Peds/pedplacement.h"
+ 
+ class CPed;

@@ -1,0 +1,289 @@
+diff --git a/src/Game/Audio/AECutsceneTrackManager.cpp b/src/Game/Audio/AECutsceneTrackManager.cpp
+index 13235afc9..7861df268 100644
+--- a/src/Game/Audio/AECutsceneTrackManager.cpp
++++ b/src/Game/Audio/AECutsceneTrackManager.cpp
+@@ -187,11 +187,14 @@ void CAECutsceneTrackManager::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitFor
+     // PC doesn't call SetPostLoadingTimer, StopTrack, Service or OS_ThreadSleep here, where Android does
+     if (bWaitForPreload)
+     {
+-        while (m_nCutsceneStatus != CUTSCENE_READY_TO_PLAY)
++        int guard = 0;
++        while (m_nCutsceneStatus != CUTSCENE_READY_TO_PLAY && guard++ < 2000)
+         {
+             Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+         }
++        if (m_nCutsceneStatus != CUTSCENE_READY_TO_PLAY)
++            fprintf(stderr, "cutscene: track %d not ready, continuing\n", TrackID);
+     }
+ }
+ 
+diff --git a/src/Game/Audio/AEDataStream.cpp b/src/Game/Audio/AEDataStream.cpp
+index 787beedc1..70f492a76 100644
+--- a/src/Game/Audio/AEDataStream.cpp
++++ b/src/Game/Audio/AEDataStream.cpp
+@@ -6,7 +6,8 @@ CAEStreamTransformer AEStreamTransformer;
+ // First, as libGTASA defines it (AEDataStream.cpp:17, FillBuffer :46): IUnknown's implicit constructor then comes out
+ // at its slot, ahead of FillBuffer, as the original's 4dc1b0 does, and the constructor waits for it (4dc620)
+ CAEDataStream::CAEDataStream(int ID, char *file, int start, int size, bool encrypted)
+-    : m_bInitialised(false),
++    : m_File(INVALID_HANDLE_VALUE),
++      m_bInitialised(false),
+       m_pFileName(file),
+       m_ID(ID),
+       m_start(start),
+@@ -34,9 +35,17 @@ CAEDataStream::~CAEDataStream()
+ 
+ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize)
+ {
++    if (!m_bInitialised || m_File == INVALID_HANDLE_VALUE)
++        return 0;
+     DWORD dwBytes;
+ 
+-    DWORD toRead = MIN((DWORD)destSize, m_cur - m_size - m_start);
++    if (m_cur < m_start)
++        return 0;
++    DWORD consumed = m_cur - m_start;
++    DWORD remaining = consumed < m_size ? m_size - consumed : 0;
++    DWORD toRead = MIN((DWORD)destSize, remaining);
++    if (toRead == 0)
++        return 0;
+ 
+     if (!ReadFile(m_File, dest, toRead, &dwBytes, NULL))
+         GetLastError();
+@@ -51,11 +60,15 @@ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize)
+ 
+ long CAEDataStream::GetCurrentPosition()
+ {
++    if (!m_bInitialised || m_File == INVALID_HANDLE_VALUE)
++        return 0;
+     return SetFilePointer(m_File, 0, NULL, FILE_CURRENT) - m_start;
+ }
+ 
+ int CAEDataStream::Seek(long pos, int whence)
+ {
++    if (m_File == INVALID_HANDLE_VALUE)
++        return 0;
+     switch (whence)
+     {
+     case FILE_BEGIN:
+@@ -75,7 +88,11 @@ int CAEDataStream::Seek(long pos, int whence)
+ void CAEDataStream::Close()
+ {
+     m_bInitialised = false;
+-    CloseHandle(m_File);
++    if (m_File != INVALID_HANDLE_VALUE)
++    {
++        CloseHandle(m_File);
++        m_File = INVALID_HANDLE_VALUE;
++    }
+ }
+ 
+ bool CAEDataStream::Initialise()
+@@ -89,14 +106,24 @@ bool CAEDataStream::Initialise()
+ 
+     if (m_File != INVALID_HANDLE_VALUE)
+     {
++        m_bInitialised = true;
+         Seek(0, FILE_BEGIN);
+         ret = true;
+-        m_bInitialised = true;
+     }
+ 
+-    if (m_size == 0)
++    if (m_size == 0 && m_File != INVALID_HANDLE_VALUE)
+         m_size = GetFileSize(m_File, NULL);
+ 
++    if (m_File != INVALID_HANDLE_VALUE)
++    {
++        DWORD fileSize = GetFileSize(m_File, NULL);
++        if (fileSize == INVALID_FILE_SIZE || m_start > fileSize || m_size > fileSize - m_start)
++        {
++            Close();
++            ret = false;
++        }
++    }
++
+     return ret;
+ }
+ 
+diff --git a/src/Game/Audio/AEVorbisDecoder.cpp b/src/Game/Audio/AEVorbisDecoder.cpp
+index 3c5e33784..57c84bf11 100644
+--- a/src/Game/Audio/AEVorbisDecoder.cpp
++++ b/src/Game/Audio/AEVorbisDecoder.cpp
+@@ -3,6 +3,9 @@
+ #include "AEDataStream.h"
+ #include "AEVorbisDecoder.h"
+ 
++#include <stdio.h>
++#include <string.h>
++
+ // PC only, so the original's layout is the evidence for this place: its constructor (5026b0) comes out after every
+ // other function and `??_G` (502700) right after it, so the constructor was defined first, making the vtable's first
+ // store, and waited on the four callbacks it takes the addresses of, defined after it
+@@ -31,6 +34,7 @@ CAEVorbisDecoder::~CAEVorbisDecoder()
+     {
+         ov_clear(m_pOggFile);
+         delete m_pOggFile;
++        m_pOggFile = NULL;
+     }
+ }
+ 
+@@ -57,24 +61,54 @@ long CAEVorbisDecoder::FillBuffer(void *pBuffer, unsigned long size)
+ 
+ bool CAEVorbisDecoder::Initialise()
+ {
+-    bool bResult = false;
++    if (m_bInitialised)
++        return true;
++    if (!m_pDataStream)
++        return false;
++    if (!m_pDataStream->Initialise())
++    {
++        fprintf(stderr, "vorbis: track %d data stream failed\n", GetStreamID());
++        return false;
++    }
++
++    long start = m_pDataStream->GetCurrentPosition();
++    unsigned char header[4] = {0, 0, 0, 0};
++    size_t headerBytes = m_pDataStream->FillBuffer(header, sizeof(header));
++    m_pDataStream->Seek(start, FILE_BEGIN);
++    if (headerBytes != sizeof(header) || memcmp(header, "OggS", 4) != 0)
++    {
++        fprintf(stderr, "vorbis: track %d has no OggS header\n", GetStreamID());
++        return false;
++    }
++    if (m_pOggFile)
++    {
++        ov_clear(m_pOggFile);
++        delete m_pOggFile;
++        m_pOggFile = NULL;
++    }
++
++    OggVorbis_File *file = new OggVorbis_File;
++    if (!file)
++        return false;
++    if (getenv("GTASA_PORT_TRACE"))
++        fprintf(stderr, "vorbis: opening track %d\n", GetStreamID());
++    if (ov_open_callbacks(m_pDataStream, file, NULL, 0, m_Callbacks) != 0)
++    {
++        fprintf(stderr, "vorbis: track %d open failed\n", GetStreamID());
++        delete file;
++        m_pOggFile = NULL;
++        return false;
++    }
+ 
+-    m_pOggFile = new OggVorbis_File;
+-    if (ov_open_callbacks(m_pDataStream, m_pOggFile, NULL, 0, m_Callbacks) == 0)
++    m_pOggFile = file;
++    m_pInfo = ov_info(m_pOggFile, -1);
++    m_bInitialised = true;
++    if (m_bCheckLength && GetStreamLengthMs() < MIN_STREAM_LENGTH_MS)
+     {
+-        m_pInfo = ov_info(m_pOggFile, -1);
+-        m_bInitialised = true;
+-        if (m_bCheckLength && GetStreamLengthMs() < MIN_STREAM_LENGTH_MS)
+-        {
+-            bResult = false;
+-            m_bInitialised = false;
+-        }
+-        else
+-        {
+-            bResult = true;
+-        }
++        m_bInitialised = false;
++        return false;
+     }
+-    return bResult;
++    return true;
+ }
+ 
+ long CAEVorbisDecoder::GetSampleRate()
+@@ -99,12 +133,12 @@ int vorbisSeekCB(void *datasource, ogg_int64_t offset, int whence)
+ }
+ 
+ #pragma warning(disable : 4715)
+-// the original returns nothing after the close: its result is what Close leaves in eax
+ int vorbisCloseCB(void *datasource)
+ {
+     if (!datasource)
+         return -1;
+     ((CAEDataStream *)datasource)->Close();
++    return 0;
+ }
+ 
+ long vorbisTellCB(void *datasource)
+diff --git a/src/Game/Audio/AudioEngine.cpp b/src/Game/Audio/AudioEngine.cpp
+index b6a13746f..c6c8fe78b 100644
+--- a/src/Game/Audio/AudioEngine.cpp
++++ b/src/Game/Audio/AudioEngine.cpp
+@@ -145,7 +145,8 @@ void CAudioEngine::Reset()
+     {
+         AERadioTrackManager.StopRadio(NULL, true);
+ 
+-        while (IsRadioOn())
++        int guard = 0;
++        while (IsRadioOn() && guard++ < 2000)
+         {
+             AERadioTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -160,7 +161,8 @@ void CAudioEngine::Reset()
+     {
+         AECutsceneTrackManager.StopCutsceneTrack();
+ 
+-        while (AECutsceneTrackManager.IsCutsceneTrackActive())
++        int guard = 0;
++        while (AECutsceneTrackManager.IsCutsceneTrackActive() && guard++ < 2000)
+         {
+             AECutsceneTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -458,7 +460,8 @@ void CAudioEngine::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitForPreload)
+         AERadioTrackManager.StopRadio(CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio(), true);
+         ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
+ 
+-        while (IsRadioOn())
++        int guard = 0;
++        while (IsRadioOn() && guard++ < 2000)
+         {
+             AERadioTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -473,7 +476,8 @@ void CAudioEngine::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitForPreload)
+         if (AECutsceneTrackManager.IsCutsceneTrackActive())
+             AECutsceneTrackManager.StopCutsceneTrack();
+ 
+-        while (AECutsceneTrackManager.IsCutsceneTrackActive())
++        int guard = 0;
++        while (AECutsceneTrackManager.IsCutsceneTrackActive() && guard++ < 2000)
+         {
+             AECutsceneTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -494,7 +498,8 @@ void CAudioEngine::StopCutsceneTrack(Bool8 bWaitForFinish)
+ 
+     if (bWaitForFinish)
+     {
+-        while (AECutsceneTrackManager.IsCutsceneTrackActive())
++        int guard = 0;
++        while (AECutsceneTrackManager.IsCutsceneTrackActive() && guard++ < 2000)
+         {
+             AECutsceneTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -540,7 +545,8 @@ void CAudioEngine::PreloadBeatTrack(Int16 BeatTrack)
+         AERadioTrackManager.StopRadio(CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio(), true);
+         ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
+ 
+-        while (IsRadioOn())
++        int guard = 0;
++        while (IsRadioOn() && guard++ < 2000)
+         {
+             AERadioTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();
+@@ -555,7 +561,8 @@ void CAudioEngine::PreloadBeatTrack(Int16 BeatTrack)
+         if (AECutsceneTrackManager.IsCutsceneTrackActive())
+             AECutsceneTrackManager.StopCutsceneTrack();
+ 
+-        while (AECutsceneTrackManager.IsCutsceneTrackActive())
++        int guard = 0;
++        while (AECutsceneTrackManager.IsCutsceneTrackActive() && guard++ < 2000)
+         {
+             AECutsceneTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
+             AEAudioHardware.Service();

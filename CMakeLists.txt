@@ -48,6 +48,11 @@ set(GTASA_LIBRW_PLATFORM "${RESLOPSA_LIBRW_PLATFORM}" CACHE STRING "librw platfo
 set(GTASA_LIBRW_GFXLIB "${RESLOPSA_LIBRW_GFXLIB}" CACHE STRING "librw GL3 window library" FORCE)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+  set(RESLOPSA_ARCH aarch64)
+else()
+  set(RESLOPSA_ARCH x86_64)
+endif()
 set(RESLOPSA_EAX_HEADER_ARG "")
 if(RESLOPSA_EAX_HEADER)
   list(APPEND RESLOPSA_EAX_HEADER_ARG --eax-header "${RESLOPSA_EAX_HEADER}")
@@ -55,6 +60,7 @@ endif()
 if(NOT RESLOPSA_SYSTEM_LIBRW AND EXISTS "${RESLOPSA_LIBRW_DIR}/CMakeLists.txt")
   execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bootstrap.py --check
+            --arch ${RESLOPSA_ARCH}
             --flavor ${RESLOPSA_LIBRW_FLAVOR}
             --game-dir ${RESLOPSA_GAME_DIR} --librw-dir ${RESLOPSA_LIBRW_DIR}
             ${RESLOPSA_EAX_HEADER_ARG}

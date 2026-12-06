@@ -25,8 +25,9 @@ cmake --build build -j$(nproc)
 Binary: `build/port/librw/reslopsa`.
 
 reslopSA can also build the nosro1 librw with an SDL2 + OpenGL ES context for
-handhelds and other embedded devices. See [BUILDING.md](BUILDING.md) for all flavors,
-build options and troubleshooting.
+handhelds and other embedded devices. AArch64/ARM64 builds bootstrap with
+`--arch aarch64`; see [BUILDING.md](BUILDING.md) for all flavors, build options and
+troubleshooting.
 
 ## Preparing the environment for building
 
@@ -49,7 +50,7 @@ RESLOPSA_SAVE_DIR=/path/to/reslop-saves \
 
 ### Linux
 
-- Build with clang/clang++, SDL2, OpenGL, OpenAL and FFmpeg.
+- Build with GCC or Clang, SDL2, OpenGL, OpenAL and FFmpeg.
 - Run the executable with `--data` pointing at the GTA San Andreas folder.
 - `RESLOPSA_WINDOWED=1` starts windowed at the native resolution; combine it with
   `RESLOPSA_MODE=1280x720` for a chosen window size.

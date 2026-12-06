@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import platform
 import subprocess
 import sys
 
@@ -78,6 +79,8 @@ def main():
     ap.add_argument("--game-dir", default=os.path.join(ROOT, "vendor", "gtasa-pc-matching"))
     ap.add_argument("--librw-dir")
     ap.add_argument("--flavor", choices=sorted(LIBRW_PINS), default="aap")
+    ap.add_argument("--arch", choices=("x86_64", "aarch64"),
+                    default="aarch64" if platform.machine() in ("aarch64", "arm64") else "x86_64")
     ap.add_argument("--eax-header")
     ap.add_argument("--no-librw-patches", action="store_true")
     args = ap.parse_args()
@@ -118,8 +121,19 @@ def main():
             ok = False
 
     game_patches = patches(os.path.join(ROOT, "patches", "gtasa-pc-matching"))
+    arch_patches = []
+    if args.arch != "x86_64":
+        arch_patches = patches(os.path.join(ROOT, "patches", "gtasa-pc-matching", args.arch))
+    arch_applied = bool(arch_patches) and all(state(game, patch)[1] for patch in arch_patches)
     librw_patches = [] if args.no_librw_patches else patches(os.path.join(ROOT, "patches", LIBRW_PATCHES[args.flavor]))
     for patch in game_patches:
+        if arch_applied:
+            applies, applied = state(game, patch)
+            if not applies and not applied:
+                print("applied (with", args.arch, "overlay):", os.path.basename(patch))
+                continue
+        ok = ensure_patch(game, patch, args.check) and ok
+    for patch in arch_patches:
         ok = ensure_patch(game, patch, args.check) and ok
     for patch in librw_patches:
         ok = ensure_patch(librw, patch, args.check) and ok
