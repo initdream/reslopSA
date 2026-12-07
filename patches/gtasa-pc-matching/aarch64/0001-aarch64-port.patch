@@ -100,29 +100,6 @@
  void StartTestPads()
  {
      const char *path = getenv("GTASA_PORT_TEST_PAD");
-@@ -1292,12 +1299,20 @@
-     }
- #endif
- #ifdef GTA_LIBRW
--    if (window)
-+    if (window) {
-+#if SDL_VERSION_ATLEAST(2, 0, 18)
-         SDL_GetWindowSizeInPixels(window, width, height);
- #else
-+        SDL_GL_GetDrawableSize(window, width, height);
-+#endif
-+    }
-+#else
-+#if SDL_VERSION_ATLEAST(2, 0, 18)
-     if (window && plainWindow)
-         SDL_GetWindowSizeInPixels(window, width, height);
--    else if (window)
-+    else
-+#endif
-+    if (window)
-         SDL_GL_GetDrawableSize(window, width, height);
- #endif
- }
 --- a/port/linux/stubs/audio_null.cpp
 +++ b/port/linux/stubs/audio_null.cpp
 @@ -125,6 +125,7 @@
