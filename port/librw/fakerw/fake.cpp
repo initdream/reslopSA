@@ -1411,7 +1411,24 @@ RwInt32 RpAtomicRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectCo
 //RwInt32 RpAtomicGetPluginOffset(RwUInt32 pluginID);
 //RwBool RpAtomicValidatePlugins(const RpAtomic * atomic);
 
-RpAtomic *AtomicDefaultRenderCallBack(RpAtomic * atomic) { Atomic::defaultRenderCB(atomic); return atomic; }
+RpAtomic *AtomicDefaultRenderCallBack(RpAtomic * atomic) {
+	if (!engine->currentWorld && atomic->geometry)
+	{
+		static bool logged;
+		if (!logged)
+		{
+			logged = true;
+			fprintf(stderr, "AtomicDefaultRenderCallBack: no current world, stripping LIGHT flag\n");
+		}
+		uint32 oldFlags = atomic->geometry->flags;
+		atomic->geometry->flags = oldFlags & ~Geometry::LIGHT;
+		Atomic::defaultRenderCB(atomic);
+		atomic->geometry->flags = oldFlags;
+		return atomic;
+	}
+	Atomic::defaultRenderCB(atomic);
+	return atomic;
+}
 
 
 // TODO: this is extremely simplified
