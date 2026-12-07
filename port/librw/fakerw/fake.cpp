@@ -1435,6 +1435,7 @@ RwBool RpMatFXPluginAttach( void ) { registerMatFXPlugin(); return true; }
 RpAtomic *RpMatFXAtomicEnableEffects( RpAtomic *atomic ) { MatFX::enableEffects(atomic); return atomic; }
 RpMatFXMaterialFlags RpMatFXMaterialGetEffects( const RpMaterial *material ){ return (RpMatFXMaterialFlags)MatFX::getEffects(material); }
 RpMaterial *RpMatFXMaterialSetEffects( RpMaterial *material, RpMatFXMaterialFlags flags ) { MatFX::setEffects(material, (uint32)flags); return material; }
+RwTexture *RpMatFXMaterialGetEnvMapTexture( const RpMaterial *material ) { MatFX *mfx = MatFX::get(material); return mfx ? mfx->getEnvTexture() : nil; }
 RpMaterial *RpMatFXMaterialSetupEnvMap( RpMaterial *material, RwTexture *texture, RwFrame *frame, RwBool useFrameBufferAlpha, RwReal coef ) {
 	MatFX *mfx = MatFX::get(material);
 	mfx->setEnvTexture(texture);
@@ -1808,6 +1809,23 @@ RwTexture *RwTexDictionaryRemoveTexture(RwTexture *texture)
 	if (texture->dict)
 		texture->dict->remove(texture);
 	return texture;
+}
+
+RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                                 RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
+{
+	return Material::registerPlugin(size, pluginID, constructCB, destructCB, (CopyConstructor)copyCB);
+}
+
+RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
+                                       RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB)
+{
+	return Material::registerPluginStream(pluginID, readCB, (StreamWrite)writeCB, (StreamGetSize)getSizeCB);
+}
+
+RwInt32 RpMaterialGetPluginOffset(RwUInt32 pluginID)
+{
+	return Material::getPluginOffset(pluginID);
 }
 
 RwInt32 RpGeometryRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
