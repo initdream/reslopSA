@@ -12,6 +12,8 @@ typedef rw::Mesh RpMesh;
 #define _rpMaterialListDeinitialize(list) ((list)->deinit())
 typedef RwIm3DVertex RxObjSpace3DVertex;
 struct RwResEntry;
+struct RxD3D9ResEntryHeader;
+struct RxD3D9InstanceData;
 typedef RwBool (*RxD3D9AllInOneInstanceCallBack)(void *object, RwResEntry *resEntry, RwUInt32 flags);
 
 /*
