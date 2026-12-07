@@ -207,6 +207,20 @@ RwCamera    *RwCameraBeginUpdate(RwCamera * camera)
 	if (!camera->frameBuffer || !camera->getFrame())
 		return NULL;
 	camera->beginUpdate();
+	if (!GetRenderState(STENCILENABLE) && glIsEnabled(GL_STENCIL_TEST))
+		glDisable(GL_STENCIL_TEST);
+	else if (GetRenderState(STENCILENABLE) && !glIsEnabled(GL_STENCIL_TEST))
+		glEnable(GL_STENCIL_TEST);
+	if (getenv("RESLOPSA_TRACE_STENCIL"))
+	{
+		GLint func = GL_NEVER, ref = 0;
+		glGetIntegerv(GL_STENCIL_FUNC, &func);
+		glGetIntegerv(GL_STENCIL_REF, &ref);
+		fprintf(stderr, "camBegin fb=%dx%d type=%d glStencil=%d cache=%u func=0x%x ref=%d glBlend=%d blendCache=%d\n",
+		        camera->frameBuffer->width, camera->frameBuffer->height, (int)camera->frameBuffer->type,
+		        (int)glIsEnabled(GL_STENCIL_TEST), (uint32)GetRenderState(STENCILENABLE), func, ref,
+		        (int)glIsEnabled(GL_BLEND), (int)gl3::getAlphaBlend());
+	}
 	return camera;
 }
 RwCamera    *RwCameraEndUpdate(RwCamera * camera) { camera->endUpdate(); return camera; }
@@ -323,6 +337,8 @@ RwRaster    *RwRasterCreate(RwInt32 width, RwInt32 height, RwInt32 depth, RwInt3
 		fprintf(stderr, "raster create: %dx%d depth %d flags 0x%x\n", width, height, depth, flags);
 	if (depth == 32 && (flags & rwRASTERFORMATMASK) == rwRASTERFORMAT888)
 		flags = (flags & ~rwRASTERFORMATMASK) | rwRASTERFORMAT8888;
+	if (depth == 0 && (flags & rwRASTERTYPEMASK) == rwRASTERTYPECAMERA)
+		depth = 32;
 	return Raster::create(width, height, depth, flags);
 }
 RwBool       RwRasterDestroy(RwRaster * raster) { rasterLocks.erase(raster); raster->destroy(); return true; }
@@ -869,18 +885,17 @@ RwBool RwRenderStateGet(RwRenderState state, void *value)
 		}
 		return true;
 	case rwRENDERSTATEALPHATESTFUNCTIONREF: *uival = GetRenderState(ALPHATESTREF); return true;
+	case rwRENDERSTATESTENCILENABLE: *uival = GetRenderState(STENCILENABLE); return true;
+	case rwRENDERSTATESTENCILFAIL: *uival = GetRenderState(STENCILFAIL); return true;
+	case rwRENDERSTATESTENCILZFAIL: *uival = GetRenderState(STENCILZFAIL); return true;
+	case rwRENDERSTATESTENCILPASS: *uival = GetRenderState(STENCILPASS); return true;
+	case rwRENDERSTATESTENCILFUNCTION: *uival = GetRenderState(STENCILFUNCTION); return true;
+	case rwRENDERSTATESTENCILFUNCTIONREF: *uival = GetRenderState(STENCILFUNCTIONREF); return true;
+	case rwRENDERSTATESTENCILFUNCTIONMASK: *uival = GetRenderState(STENCILFUNCTIONMASK); return true;
+	case rwRENDERSTATESTENCILFUNCTIONWRITEMASK: *uival = GetRenderState(STENCILFUNCTIONWRITEMASK); return true;
 
-	// all unsupported
 	case rwRENDERSTATEFOGTABLE:
 	case rwRENDERSTATEALPHAPRIMITIVEBUFFER:
-	case rwRENDERSTATESTENCILENABLE:
-	case rwRENDERSTATESTENCILFAIL:
-	case rwRENDERSTATESTENCILZFAIL:
-	case rwRENDERSTATESTENCILPASS:
-	case rwRENDERSTATESTENCILFUNCTION:
-	case rwRENDERSTATESTENCILFUNCTIONREF:
-	case rwRENDERSTATESTENCILFUNCTIONMASK:
-	case rwRENDERSTATESTENCILFUNCTIONWRITEMASK:
 	default:
 		return false;
 	}
@@ -889,6 +904,8 @@ RwBool RwRenderStateSet(RwRenderState state, void *value)
 {
 	uint32 uival = (uintptr)value;
 	uint32 fog;
+	if (getenv("RESLOPSA_TRACE_STENCIL") && state >= rwRENDERSTATESTENCILENABLE && state <= rwRENDERSTATESTENCILFUNCTIONWRITEMASK)
+		fprintf(stderr, "stencil set state=%d value=%u\n", (int)state, uival);
 	switch(state){
 	case rwRENDERSTATETEXTURERASTER:
 		if (value && getenv("RESLOPSA_UVCHECK"))
@@ -941,16 +958,15 @@ RwBool RwRenderStateSet(RwRenderState state, void *value)
 		return true;
 	}
 	case rwRENDERSTATEALPHATESTFUNCTIONREF: SetRenderState(ALPHATESTREF, uival); return true;
+	case rwRENDERSTATESTENCILENABLE: SetRenderState(STENCILENABLE, uival); return true;
+	case rwRENDERSTATESTENCILFAIL: SetRenderState(STENCILFAIL, uival); return true;
+	case rwRENDERSTATESTENCILZFAIL: SetRenderState(STENCILZFAIL, uival); return true;
+	case rwRENDERSTATESTENCILPASS: SetRenderState(STENCILPASS, uival); return true;
+	case rwRENDERSTATESTENCILFUNCTION: SetRenderState(STENCILFUNCTION, uival); return true;
+	case rwRENDERSTATESTENCILFUNCTIONREF: SetRenderState(STENCILFUNCTIONREF, uival); return true;
+	case rwRENDERSTATESTENCILFUNCTIONMASK: SetRenderState(STENCILFUNCTIONMASK, uival); return true;
+	case rwRENDERSTATESTENCILFUNCTIONWRITEMASK: SetRenderState(STENCILFUNCTIONWRITEMASK, uival); return true;
 
-	// all unsupported
-	case rwRENDERSTATESTENCILENABLE:
-	case rwRENDERSTATESTENCILFAIL:
-	case rwRENDERSTATESTENCILZFAIL:
-	case rwRENDERSTATESTENCILPASS:
-	case rwRENDERSTATESTENCILFUNCTION:
-	case rwRENDERSTATESTENCILFUNCTIONREF:
-	case rwRENDERSTATESTENCILFUNCTIONMASK:
-	case rwRENDERSTATESTENCILFUNCTIONWRITEMASK:
 	default:
 		return true;
 	}

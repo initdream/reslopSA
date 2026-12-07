@@ -1,0 +1,16 @@
+diff --git a/src/Game/Renderer/StencilShadows.cpp b/src/Game/Renderer/StencilShadows.cpp
+index 3d5209ccd..14ef991d6 100644
+--- a/src/Game/Renderer/StencilShadows.cpp
++++ b/src/Game/Renderer/StencilShadows.cpp
+@@ -180,6 +180,11 @@ inline bool AreStencilShadowsEnabled()
+ {
+     bool bEnabled = false;
+ 
++#if defined(GTA_LIBRW)
++    if (FindPlayerPed() && ((CEntity *)FindPlayerPed())->GetAreaCode() != AREA_MAIN_MAP)
++        return false;
++#endif
++
+     if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM &&
+         RwRasterGetDepth(RwCameraGetRaster(Scene.camera)) >= STENCIL_SHADOW_MIN_RASTER_DEPTH)
+         bEnabled = true;
