@@ -1193,7 +1193,7 @@ RpLight *RpLightSetFrame(RpLight *light, RwFrame *frame) { light->setFrame(frame
 RwFrame *RpLightGetFrame(const RpLight *light) { return light->getFrame(); }
 //RpLightType RpLightGetType(const RpLight *light);
 RpLight *RpLightSetFlags(RpLight *light, RwUInt32 flags) { light->setFlags(flags); return light; }
-//RwUInt32 RpLightGetFlags(const RpLight *light);
+RwUInt32 RpLightGetFlags(const RpLight *light) { return ((RpLight *)light)->getFlags(); }
 RpLight *RpLightCreate(RwInt32 type) { return rw::Light::create(type); }
 RwBool RpLightDestroy(RpLight *light) { light->destroy(); return true; }
 RpLight *RpLightSetRadius(RpLight *light, RwReal radius) { light->radius = radius; return light; }

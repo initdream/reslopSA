@@ -246,9 +246,8 @@ if(NOT GTASA_LIBRW_PLATFORM STREQUAL "NULL")
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/render_librw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingDNPipeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingPipeline.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvPlugin.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvMapPipeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/EnvMapShader.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/stubs/pipelines.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stubs/texturepool.cpp
     ${GTASA_LIBRW_MOVIE_SOURCES}
     ${GTASA_LIBRW_PLATFORM_GAME_SOURCES}
@@ -271,7 +270,7 @@ if(NOT GTASA_LIBRW_PLATFORM STREQUAL "NULL")
   add_library(gtasa_librw_platform OBJECT ${GTASA_LIBRW_PLATFORM_SOURCES})
   set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingDNPipeline.cpp
                         ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingPipeline.cpp
-                        ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvPlugin.cpp
+                        ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvMapPipeline.cpp
                         ${CMAKE_CURRENT_SOURCE_DIR}/pipes/EnvMapShader.cpp
                APPEND PROPERTY COMPILE_OPTIONS -std=gnu++11)
   target_link_libraries(gtasa_librw_platform PRIVATE gtasa_librw_flags)

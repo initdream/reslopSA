@@ -6,10 +6,14 @@ uniform vec4 u_envU;
 uniform vec4 u_envV;
 uniform vec4 u_envW;
 uniform float u_envFromTex1;
+uniform vec3 u_specDir;
+uniform vec3 u_specColor;
+uniform vec4 u_specParams;
 VSIN(ATTRIB_POS) vec3 in_pos;
 VSOUT vec4 v_color;
 VSOUT vec2 v_tex0;
 VSOUT vec3 v_env;
+VSOUT vec3 v_spec;
 VSOUT float v_fog;
 void main(void)
 {
@@ -26,8 +30,18 @@ void main(void)
 	v_color = in_color;
 	v_color.rgb += u_ambLight.rgb*surfAmbient;
 	v_color.rgb += DoDynamicLight(Vertex.xyz, Normal)*surfDiffuse;
+	if (u_specParams.w > 0.5)
+		v_color.rgb += u_specParams.y*surfAmbient + max(dot(u_specDir, Normal), 0.0)*u_specParams.z*surfDiffuse;
 	v_color = clamp(v_color, 0.0, 1.0);
 	v_color *= u_matColor;
+	v_spec = vec3(0.0);
+	if (u_specParams.w > 0.5)
+	{
+		vec3 pcN = normalize((u_view * vec4(Normal, 0.0)).xyz);
+		vec3 pcL = normalize((u_view * vec4(u_specDir, 0.0)).xyz);
+		vec3 pcH = normalize(pcL + vec3(0.0, 0.0, 1.0));
+		v_spec = dot(pcN, pcL) > 0.0 ? u_specColor * pow(max(dot(pcN, pcH), 0.0), u_specParams.x) : vec3(0.0);
+	}
 	v_fog = DoFog(gl_Position.w);
 }
 )";
@@ -39,6 +53,7 @@ uniform vec4 u_envCombine;
 FSIN vec4 v_color;
 FSIN vec2 v_tex0;
 FSIN vec3 v_env;
+FSIN vec3 v_spec;
 FSIN float v_fog;
 void main(void)
 {
@@ -46,6 +61,7 @@ void main(void)
 	vec2 envUv = v_env.xy/v_env.z;
 	vec4 pcEnv = texture(tex1, vec2(envUv.x, 1.0-envUv.y));
 	color.rgb = clamp(mix(color.rgb, pcEnv.rgb, u_envCombine.z) + pcEnv.rgb*(u_envCombine.x + u_envCombine.y*v_color.rgb), 0.0, 1.0);
+	color.rgb += v_spec;
 	color.rgb = mix(u_fogColor.rgb, color.rgb, v_fog);
 	DoAlphaTest(color.a);
 	FRAGCOLOR(color);
@@ -60,6 +76,9 @@ struct EnvShaderVariant
 	GLint locW;
 	GLint locCombine;
 	GLint locFromTex1;
+	GLint locSpecDir;
+	GLint locSpecColor;
+	GLint locSpecParams;
 };
 
 static EnvShaderVariant envShaders[2][2];
@@ -80,6 +99,9 @@ static void createEnvShaderVariant(EnvShaderVariant *variant, bool fullLight, bo
 	variant->locW = -1;
 	variant->locCombine = -1;
 	variant->locFromTex1 = -1;
+	variant->locSpecDir = -1;
+	variant->locSpecColor = -1;
+	variant->locSpecParams = -1;
 	if (variant->shader)
 	{
 		variant->locU = glGetUniformLocation(variant->shader->program, "u_envU");
@@ -87,6 +109,9 @@ static void createEnvShaderVariant(EnvShaderVariant *variant, bool fullLight, bo
 		variant->locW = glGetUniformLocation(variant->shader->program, "u_envW");
 		variant->locCombine = glGetUniformLocation(variant->shader->program, "u_envCombine");
 		variant->locFromTex1 = glGetUniformLocation(variant->shader->program, "u_envFromTex1");
+		variant->locSpecDir = glGetUniformLocation(variant->shader->program, "u_specDir");
+		variant->locSpecColor = glGetUniformLocation(variant->shader->program, "u_specColor");
+		variant->locSpecParams = glGetUniformLocation(variant->shader->program, "u_specParams");
 	}
 }
 
@@ -121,4 +146,33 @@ void PipeEnvSetEnvMap(RwTexture *texture, bool fromTexCoords1, const float *u, c
 	glUniform4f(currentEnvShader->locW, w[0], w[1], w[2], w[3]);
 	glUniform4f(currentEnvShader->locCombine, coefficient, diffuseWeight, blend, 0.0f);
 	glUniform1f(currentEnvShader->locFromTex1, fromTexCoords1 ? 1.0f : 0.0f);
+}
+
+void PipeEnvResetEnvMap(void)
+{
+	if (!currentEnvShader)
+		return;
+
+	glUniform4f(currentEnvShader->locCombine, 0.0f, 0.0f, 0.0f, 0.0f);
+	glUniform1f(currentEnvShader->locFromTex1, 0.0f);
+}
+
+void PipeEnvSetSpecular(const RwV3d *direction, const RwRGBAReal *lightSpecular, float materialSpecular, float power,
+                        float lightAmbient, float lightDiffuse)
+{
+	if (!currentEnvShader)
+		return;
+
+	glUniform3f(currentEnvShader->locSpecDir, -direction->x, -direction->y, -direction->z);
+	glUniform3f(currentEnvShader->locSpecColor, lightSpecular->red * materialSpecular,
+	            lightSpecular->green * materialSpecular, lightSpecular->blue * materialSpecular);
+	glUniform4f(currentEnvShader->locSpecParams, power, lightAmbient, lightDiffuse, 1.0f);
+}
+
+void PipeEnvResetSpecular(void)
+{
+	if (!currentEnvShader)
+		return;
+
+	glUniform4f(currentEnvShader->locSpecParams, 0.0f, 0.0f, 0.0f, 0.0f);
 }
