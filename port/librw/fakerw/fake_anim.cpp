@@ -201,6 +201,7 @@ RpHAnimHierarchy *RpHAnimHierarchyCreateFromHierarchy(const RpHAnimHierarchy *hi
 
 RwBool RpUVAnimPluginAttach(void)
 {
+	registerUVAnimPlugin();
 	return true;
 }
 
