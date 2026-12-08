@@ -1,0 +1,80 @@
+diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
+index 047946f..75e32a5 100644
+--- a/src/Game/Core/Main.cpp
++++ b/src/Game/Core/Main.cpp
+@@ -586,23 +586,38 @@ void RenderScene()
+ 
+     DoRWRenderHorizon();
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    if (gbRenderRoads)
++#endif
+     CRenderer::RenderRoads();
+ 
+     CCoronas::RenderReflections();
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    if (gbRenderEverythingBarRoads)
++#endif
+     CRenderer::RenderEverythingBarRoads();
+ 
+     g_breakMan.Render(false);
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    if (gbRenderFadingInUnderwaterEntities)
++#endif
+     CRenderer::RenderFadingInUnderwaterEntities();
+ 
+     if (!bUnderWater)
+     {
+         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++        if (gbRenderWater)
++#endif
+         CWaterLevel::RenderWater();
+         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+     }
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    if (gbRenderFadingInEntities)
++#endif
+     CRenderer::RenderFadingInEntities();
+ 
+     if (!CMirrors::bRenderingReflection)
+diff --git a/src/Game/Core/Renderer.cpp b/src/Game/Core/Renderer.cpp
+index 1df9666..527a0b0 100644
+--- a/src/Game/Core/Renderer.cpp
++++ b/src/Game/Core/Renderer.cpp
+@@ -96,6 +96,13 @@ static bool gbCameraStill;
+ static int32 gStreamingFlags;
+ bool CRenderer::ms_bRenderOutsideTunnels;
+ bool CRenderer::ms_bRenderTunnels;
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++bool gbRenderRoads = true;
++bool gbRenderEverythingBarRoads = true;
++bool gbRenderFadingInUnderwaterEntities = true;
++bool gbRenderFadingInEntities = true;
++bool gbRenderWater = true;
++#endif
+ float CRenderer::ms_lodDistScale = 1.2f;
+ float CRenderer::ms_lowLodDistScale = 1.0f;
+ // the low LOD scale's range, as heights and a scale, which aren't folded so are variables
+diff --git a/src/Game/Core/Renderer.h b/src/Game/Core/Renderer.h
+index bbb4314..521fdb3 100644
+--- a/src/Game/Core/Renderer.h
++++ b/src/Game/Core/Renderer.h
+@@ -18,6 +18,14 @@ struct EntityInfo;
+ #define MAX_VISIBLE_SUPERLOD_PTRS 50  // real name unknown
+ #define MAX_INVISIBLE_ENTITY_PTRS 150  // real name unknown
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++extern bool gbRenderRoads;
++extern bool gbRenderEverythingBarRoads;
++extern bool gbRenderFadingInUnderwaterEntities;
++extern bool gbRenderFadingInEntities;
++extern bool gbRenderWater;
++#endif
++
+ class CRenderer
+ {
+ public:

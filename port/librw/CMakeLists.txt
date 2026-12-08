@@ -62,7 +62,7 @@ if(PKG_CONFIG_FOUND)
 endif()
 
 add_library(gtasa_librw_flags INTERFACE)
-target_compile_definitions(gtasa_librw_flags INTERFACE PLATFORM_LINUX GTA_PORT GTA_LIBRW NONMATCHING NOASM)
+target_compile_definitions(gtasa_librw_flags INTERFACE PLATFORM_LINUX GTA_PORT GTA_LIBRW NONMATCHING NOASM DEBUGMENU)
 option(GTASA_FIXES "Define GTA_FIXES: the fixes of PC's own bugs" ON)
 if(GTASA_FIXES)
   target_compile_definitions(gtasa_librw_flags INTERFACE GTA_FIXES)
@@ -81,7 +81,7 @@ target_compile_options(gtasa_librw_flags INTERFACE
   $<$<COMPILE_LANGUAGE:C>:-std=gnu99>
   $<$<COMPILE_LANGUAGE:CXX>:-Wno-narrowing>
   -Wno-format-security)
-target_include_directories(gtasa_librw_flags INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/fakerw ${GAME_DIR}/src)
+target_include_directories(gtasa_librw_flags INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/fakerw ${CMAKE_CURRENT_SOURCE_DIR}/debugmenu ${GAME_DIR}/src)
 target_include_directories(gtasa_librw_flags SYSTEM INTERFACE ${GTASA_LIBRW_DIR})
 target_link_libraries(gtasa_librw_flags INTERFACE librw)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -248,6 +248,8 @@ if(NOT GTASA_LIBRW_PLATFORM STREQUAL "NULL")
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingPipeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvMapPipeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pipes/EnvMapShader.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/debugmenu/debugmenu.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/debugmenu/Populate.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stubs/texturepool.cpp
     ${GTASA_LIBRW_MOVIE_SOURCES}
     ${GTASA_LIBRW_PLATFORM_GAME_SOURCES}
@@ -272,6 +274,8 @@ if(NOT GTASA_LIBRW_PLATFORM STREQUAL "NULL")
                         ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomBuildingPipeline.cpp
                         ${CMAKE_CURRENT_SOURCE_DIR}/pipes/CustomCarEnvMapPipeline.cpp
                         ${CMAKE_CURRENT_SOURCE_DIR}/pipes/EnvMapShader.cpp
+                        ${CMAKE_CURRENT_SOURCE_DIR}/debugmenu/debugmenu.cpp
+                        ${CMAKE_CURRENT_SOURCE_DIR}/debugmenu/Populate.cpp
                APPEND PROPERTY COMPILE_OPTIONS -std=gnu++11)
   target_link_libraries(gtasa_librw_platform PRIVATE gtasa_librw_flags)
   if(GTASA_PORT_ARCH STREQUAL "aarch64")

@@ -1,0 +1,61 @@
+diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
+index d2377ea..7fc70e6 100644
+--- a/src/Game/Core/Game.cpp
++++ b/src/Game/Core/Game.cpp
+@@ -13,6 +13,9 @@
+ #include "World.h"
+ #include "localisation.h"
+ #include "player.h"
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++#include "debugmenu.h"
++#endif
+ #include "../Audio/AudioEngine.h"
+ #include "../Animation/CutsceneMgr.h"
+ #include "../Collision/ColModel.h"
+@@ -526,6 +529,10 @@ void CGame::Process()
+ 
+     CPad::UpdatePads();
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    DebugMenuProcess();
++#endif
++
+     g_LoadMonitor.BeginFrame();
+ 
+     millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
+diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
+index 7fd9672..047946f 100644
+--- a/src/Game/Core/Main.cpp
++++ b/src/Game/Core/Main.cpp
+@@ -2,6 +2,9 @@
+ #include <string.h>
+ #include <rwcore.h>
+ #include <rpworld.h>
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++#include "debugmenu.h"
++#endif
+ #include "Camera.h"
+ #include "Game.h"
+ #include "Pad.h"
+@@ -330,6 +333,10 @@ RwBool PluginAttach()
+     if (!PipelinePluginAttach())
+         return FALSE;
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    DebugMenuPopulate();
++#endif
++
+     return TRUE;
+ }
+ 
+@@ -1029,6 +1036,10 @@ void Idle(void *param)
+     Render2dStuffAfterFade();
+     CCredits::Render();
+ 
++#if defined(GTA_LIBRW) && defined(DEBUGMENU)
++    DebugMenuRender();
++#endif
++
+     DoRWStuffEndOfFrame();
+ }
+ 

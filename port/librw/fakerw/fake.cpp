@@ -1418,7 +1418,8 @@ RpAtomic *AtomicDefaultRenderCallBack(RpAtomic * atomic) {
 		if (!logged)
 		{
 			logged = true;
-			fprintf(stderr, "AtomicDefaultRenderCallBack: no current world, stripping LIGHT flag\n");
+			if (getenv("RESLOPSA_TRACE_STENCIL"))
+				fprintf(stderr, "AtomicDefaultRenderCallBack: no current world, stripping LIGHT flag\n");
 		}
 		uint32 oldFlags = atomic->geometry->flags;
 		atomic->geometry->flags = oldFlags & ~Geometry::LIGHT;
