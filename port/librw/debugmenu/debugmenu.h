@@ -35,8 +35,10 @@ MenuEntry *DebugMenuAddFloat64(const char *path, const char *name, double *ptr, 
 MenuEntry *DebugMenuAddCmd(const char *path, const char *name, TriggerFunc triggerFunc);
 void DebugMenuEntrySetWrap(MenuEntry *e, bool wrap);
 void DebugMenuEntrySetStrings(MenuEntry *e, const char **strings);
+void DebugMenuEntrySetUpperBound(MenuEntry *e, int32_t upperBound);
 void DebugMenuEntrySetAddress(MenuEntry *e, void *addr);
 void DebugMenuInit(void);
+void DebugMenuLazyInitHook(void);
 void DebugMenuPopulate(void);
 void DebugMenuShutdown(void);
 void DebugMenuProcess(void);

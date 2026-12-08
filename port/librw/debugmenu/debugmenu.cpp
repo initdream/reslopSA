@@ -1030,7 +1030,10 @@ DebugMenuProcess(void)
 	pad->DisablePlayerControls = 1;
 	
 	if(!menuInitialized)
+	{
 		DebugMenuInit();
+		DebugMenuLazyInitHook();
+	}
 	updateMouse();
 
 }
@@ -1299,8 +1302,15 @@ DebugMenuEntrySetWrap(MenuEntry *e, bool wrap)
 void
 DebugMenuEntrySetStrings(MenuEntry *e, const char **strings)
 {
-	if(e && e->type == MENUVAR_INT)
+	if(e && e->type == MENUVAR)
 		((MenuEntry_Int*)e)->setStrings(strings);
+}
+
+void
+DebugMenuEntrySetUpperBound(MenuEntry *e, int32_t upperBound)
+{
+	if(e && e->type == MENUVAR && ((MenuEntry_Var*)e)->vartype == MENUVAR_INT)
+		((MenuEntry_Int32*)e)->upperBound = upperBound;
 }
 
 void
