@@ -1,0 +1,14 @@
+diff --git a/src/base.cpp b/src/base.cpp
+index fae47da..c896473 100644
+--- a/src/base.cpp
++++ b/src/base.cpp
+@@ -495,6 +495,9 @@ Matrix::lookAt(const V3d &dir, const V3d &up)
+ void
+ Matrix::mult_(Matrix *dst, const Matrix *src1, const Matrix *src2)
+ {
++	Matrix src1copy, src2copy;
++	if (dst == src1) { src1copy = *src1; src1 = &src1copy; }
++	if (dst == src2) { src2copy = *src2; src2 = &src2copy; }
+ 	dst->right.x = src1->right.x*src2->right.x + src1->right.y*src2->up.x + src1->right.z*src2->at.x;
+ 	dst->right.y = src1->right.x*src2->right.y + src1->right.y*src2->up.y + src1->right.z*src2->at.y;
+ 	dst->right.z = src1->right.x*src2->right.z + src1->right.y*src2->up.z + src1->right.z*src2->at.z;
