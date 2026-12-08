@@ -223,7 +223,34 @@ RwCamera    *RwCameraBeginUpdate(RwCamera * camera)
 	}
 	return camera;
 }
-RwCamera    *RwCameraEndUpdate(RwCamera * camera) { camera->endUpdate(); return camera; }
+RwCamera    *RwCameraEndUpdate(RwCamera * camera)
+{
+	char path[1024];
+	GLint boundFb = 0;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFb);
+	if (boundFb == 0 && PortTakeScreenshotRequest(path, sizeof(path)))
+	{
+		int32 width = RwRasterGetWidth(camera->frameBuffer);
+		int32 height = RwRasterGetHeight(camera->frameBuffer);
+		unsigned char *pixels = (unsigned char *)malloc((size_t)width * height * 4);
+		if (pixels)
+		{
+			glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+			FILE *file = fopen(path, "wb");
+			if (file)
+			{
+				fprintf(file, "P6\n%d %d\n255\n", width, height);
+				for (int32 y = height - 1; y >= 0; y--)
+					for (int32 x = 0; x < width; x++)
+						fwrite(pixels + ((size_t)y * width + x) * 4, 1, 3, file);
+				fclose(file);
+			}
+			free(pixels);
+		}
+	}
+	camera->endUpdate();
+	return camera;
+}
 RwCamera    *RwCameraClear(RwCamera * camera, RwRGBA * colour, RwInt32 clearMode)
 {
 	if (!camera->frameBuffer)
